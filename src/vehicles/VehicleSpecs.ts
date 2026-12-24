@@ -133,22 +133,22 @@ export const VEHICLE_SPECS: Record<VehicleId, VehicleSpec> = {
     wheelRadius: 0.425,
     wheelWidth: 0.285,
     wheels: [
-      { name: 'FL', isFront: true, isLeft: true, anchor: [-0.88, 0.62, -1.56] },
-      { name: 'FR', isFront: true, isLeft: false, anchor: [0.88, 0.62, -1.56] },
-      { name: 'RL', isFront: false, isLeft: true, anchor: [-0.88, 0.62, 1.51] },
-      { name: 'RR', isFront: false, isLeft: false, anchor: [0.88, 0.62, 1.51] },
+      { name: 'FL', isFront: true, isLeft: true, anchor: [-0.88, 0.75, -1.56] },
+      { name: 'FR', isFront: true, isLeft: false, anchor: [0.88, 0.75, -1.56] },
+      { name: 'RL', isFront: false, isLeft: true, anchor: [-0.88, 0.75, 1.51] },
+      { name: 'RR', isFront: false, isLeft: false, anchor: [0.88, 0.75, 1.51] },
     ],
 
-    // Air Ride Adaptive Suspension: plush, stately body roll & pitch
+    // Air Ride Adaptive Suspension: equilibrium compression = 0.135m (suspLen = 0.325m -> wheelCenter.y = 0.425m exact!)
     suspension: {
-      restLength: 0.40,
-      maxTravel: 0.20,
-      stiffnessFront: 46000,
-      stiffnessRear: 50000,
-      dampingCompression: 4600,
-      dampingRebound: 5600,
-      antiRollFront: 12500,
-      antiRollRear: 11500,
+      restLength: 0.46,
+      maxTravel: 0.24,
+      stiffnessFront: 49500,
+      stiffnessRear: 49500,
+      dampingCompression: 5200,
+      dampingRebound: 6800,
+      antiRollFront: 14000,
+      antiRollRear: 13000,
     },
 
     tires: {
@@ -233,22 +233,22 @@ export const VEHICLE_SPECS: Record<VehicleId, VehicleSpec> = {
     wheelRadius: 0.405,
     wheelWidth: 0.265,
     wheels: [
-      { name: 'FL', isFront: true, isLeft: true, anchor: [-0.845, 0.60, -1.43] },
-      { name: 'FR', isFront: true, isLeft: false, anchor: [0.845, 0.60, -1.43] },
-      { name: 'RL', isFront: false, isLeft: true, anchor: [-0.845, 0.60, 1.42] },
-      { name: 'RR', isFront: false, isLeft: false, anchor: [0.845, 0.60, 1.42] },
+      { name: 'FL', isFront: true, isLeft: true, anchor: [-0.845, 0.725, -1.43] },
+      { name: 'FR', isFront: true, isLeft: false, anchor: [0.845, 0.725, -1.43] },
+      { name: 'RL', isFront: false, isLeft: true, anchor: [-0.845, 0.725, 1.42] },
+      { name: 'RR', isFront: false, isLeft: false, anchor: [0.845, 0.725, 1.42] },
     ],
 
-    // Hydraulic AHC suspension: firmer, crisper composure, stronger anti-roll
+    // Hydraulic AHC suspension: equilibrium compression = 0.120m (suspLen = 0.320m -> wheelCenter.y = 0.405m exact!)
     suspension: {
-      restLength: 0.39,
-      maxTravel: 0.19,
-      stiffnessFront: 51000,
-      stiffnessRear: 55000,
-      dampingCompression: 5200,
-      dampingRebound: 6200,
-      antiRollFront: 15500,
-      antiRollRear: 14500,
+      restLength: 0.44,
+      maxTravel: 0.22,
+      stiffnessFront: 52800,
+      stiffnessRear: 52800,
+      dampingCompression: 5600,
+      dampingRebound: 7200,
+      antiRollFront: 16500,
+      antiRollRear: 15500,
     },
 
     tires: {

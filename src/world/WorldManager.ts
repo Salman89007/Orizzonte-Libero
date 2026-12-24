@@ -92,7 +92,7 @@ export class WorldManager {
   getSpawnPoint(): { position: THREE.Vector3; yaw: number } {
     const lm = this.roads.landmarks[0];
     return {
-      position: new THREE.Vector3(lm.x, lm.y + 0.35, lm.z),
+      position: new THREE.Vector3(lm.x, lm.y + 0.08, lm.z),
       yaw: lm.yaw,
     };
   }
@@ -105,7 +105,7 @@ export class WorldManager {
     if (rq.sample && rq.distance < 180) {
       const yaw = Math.atan2(-rq.sample.tx, -rq.sample.tz);
       return {
-        position: new THREE.Vector3(rq.sample.x, rq.sample.y + 0.55, rq.sample.z),
+        position: new THREE.Vector3(rq.sample.x, rq.sample.y + 0.12, rq.sample.z),
         yaw,
       };
     }
