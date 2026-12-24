@@ -522,18 +522,17 @@ def optimize_and_join_meshes(root_obj):
         return joined
 
     # 2. Join direct mesh children of each animated rig empty (preserving nested Mirror inside Door!)
-    for obj in list(bpy.data.objects):
-        if obj.type == 'EMPTY' and is_rig_root(obj):
-            direct_meshes = [c for c in obj.children if c.type == 'MESH']
-            if len(direct_meshes) > 1:
-                join_mesh_list(direct_meshes, f"{obj.name}_Mesh", obj)
+    rig_empties = [o for o in bpy.data.objects if o.type == 'EMPTY' and is_rig_root(o)]
+    for obj in rig_empties:
+        direct_meshes = [c for c in list(obj.children) if c.type == 'MESH']
+        if len(direct_meshes) > 1:
+            join_mesh_list(direct_meshes, f"{obj.name}_Mesh", obj)
 
     # 3. Join all static meshes directly parented to root_obj (excluding OLED/Tazuna display so UVs stay pristine)
-    static_meshes = []
-    for c in list(root_obj.children):
-        if c.type == 'MESH' and not c.name.startswith("Interior_Display"):
-            static_meshes.append(c)
-
+    static_meshes = [
+        c for c in list(root_obj.children)
+        if c.type == 'MESH' and not c.name.startswith("Interior_Display")
+    ]
     if len(static_meshes) > 1:
         join_mesh_list(static_meshes, "Chassis_Static", root_obj)
 
