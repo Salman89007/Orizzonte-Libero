@@ -185,7 +185,7 @@ export const VEHICLE_SPECS: Record<VehicleId, VehicleSpec> = {
     },
 
     cameras: {
-      cockpitEye: [-0.46, 1.48, -0.18],
+      cockpitEye: [-0.46, 1.48, 0.06],
       hoodEye: [0.0, 1.44, -1.25],
       chaseLookOffset: [0, 1.35, -0.4],
       defaultChaseDistance: 7.6,
@@ -285,7 +285,7 @@ export const VEHICLE_SPECS: Record<VehicleId, VehicleSpec> = {
     },
 
     cameras: {
-      cockpitEye: [-0.43, 1.43, -0.14],
+      cockpitEye: [-0.43, 1.44, 0.08],
       hoodEye: [0.0, 1.40, -1.15],
       chaseLookOffset: [0, 1.30, -0.3],
       defaultChaseDistance: 7.2,
@@ -299,10 +299,10 @@ export const VEHICLE_SPECS: Record<VehicleId, VehicleSpec> = {
 
     audioProfile: 'v6_tt',
     paints: [
-      { name: 'Manganese Luster', hex: 0x454b54, metalness: 0.90, roughness: 0.18, clearcoat: 1.0, clearcoatRoughness: 0.05 },
+      { name: 'Caviar Black', hex: 0x0e1014, metalness: 0.84, roughness: 0.14, clearcoat: 1.0, clearcoatRoughness: 0.04 },
+      { name: 'Manganese Luster', hex: 0x3f454e, metalness: 0.90, roughness: 0.17, clearcoat: 1.0, clearcoatRoughness: 0.05 },
       { name: 'Eminent White Pearl', hex: 0xebeae6, metalness: 0.40, roughness: 0.16, clearcoat: 1.0, clearcoatRoughness: 0.05 },
       { name: 'Nori Green Pearl', hex: 0x24332a, metalness: 0.82, roughness: 0.20, clearcoat: 1.0, clearcoatRoughness: 0.06 },
-      { name: 'Caviar Black', hex: 0x111216, metalness: 0.78, roughness: 0.15, clearcoat: 1.0, clearcoatRoughness: 0.05 },
       { name: 'Atomic Silver', hex: 0x9aa2ab, metalness: 0.92, roughness: 0.21, clearcoat: 1.0, clearcoatRoughness: 0.06 },
     ],
   },

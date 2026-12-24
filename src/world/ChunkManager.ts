@@ -63,8 +63,17 @@ export class ChunkManager {
     this.chunkRadius = radius;
     this.vegetationScale = vegetationScale;
     if (changed) {
-      this.lastPlayerCx = 99999; // force refresh
+      this.reloadAllChunks();
     }
+  }
+
+  reloadAllChunks(): void {
+    const prevKeys = Array.from(this.chunks.entries());
+    for (const [key, chunk] of prevKeys) {
+      this.unloadChunk(key, chunk);
+    }
+    this.lastPlayerCx = 99999;
+    this.lastPlayerCz = 99999;
   }
 
   /**

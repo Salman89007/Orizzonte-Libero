@@ -80,12 +80,13 @@ export class WorldManager {
     this.root.add(this.chunks.root);
     scene.add(this.root);
 
-    // Preload immediate spawn chunks synchronously so vehicle lands cleanly on frame 1
+    // Load Colab-generated Blender world GLBs, then refresh chunks to swap in sculpted foliage/villas
     const spawn = this.getSpawnPoint();
     this.chunks.preloadAround(spawn.position.x, spawn.position.z);
-
-    // Load any Colab-generated Blender world GLBs asynchronously
-    void this.props.loadColabWorldGLBs(assetManager);
+    void this.props.loadColabWorldGLBs(assetManager).then(() => {
+      this.chunks.reloadAllChunks();
+      this.chunks.preloadAround(spawn.position.x, spawn.position.z);
+    });
   }
 
   getSpawnPoint(): { position: THREE.Vector3; yaw: number } {

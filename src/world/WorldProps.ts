@@ -40,8 +40,6 @@ export class WorldPropFactory {
       ['pine_tree', './assets/world/pine_tree.glb'],
       ['cypress_tree', './assets/world/cypress_tree.glb'],
       ['villa', './assets/world/villa.glb'],
-      ['town_building', './assets/world/town_building.glb'],
-      ['fuel_station', './assets/world/fuel_station.glb'],
     ];
 
     await Promise.allSettled(
@@ -49,8 +47,24 @@ export class WorldPropFactory {
         try {
           const gltf = await assetManager.loadGLB(url);
           this.assets.glbTemplates.set(key, gltf.scene);
-        } catch {
-          // Gracefully fall back to procedural architectural geometry before Colab world GLBs are baked
+          // Upgrade shared instanced foliage geometries with Blender-sculpted meshes
+          gltf.scene.traverse((obj) => {
+            if (!(obj as THREE.Mesh).isMesh) return;
+            const mesh = obj as THREE.Mesh;
+            const n = mesh.name.toLowerCase();
+            if (key === 'pine_tree' && n.includes('foliage')) {
+              this.assets.pineTreeGeo.dispose();
+              this.assets.pineTreeGeo = mesh.geometry.clone();
+            } else if (key === 'pine_tree' && n.includes('trunk')) {
+              this.assets.pineTrunkGeo.dispose();
+              this.assets.pineTrunkGeo = mesh.geometry.clone();
+            } else if (key === 'cypress_tree' && n.includes('crown')) {
+              this.assets.cypressGeo.dispose();
+              this.assets.cypressGeo = mesh.geometry.clone();
+            }
+          });
+        } catch (err) {
+          console.warn(`[WorldPropFactory] Could not load ${url}:`, err);
         }
       })
     );
@@ -93,8 +107,30 @@ export class WorldPropFactory {
     const signPost = new THREE.CylinderGeometry(0.045, 0.05, 2.9, 6);
     signPost.translate(0, 1.45, 0);
 
-    const signBoard = new THREE.BoxGeometry(0.85, 0.85, 0.06);
-    signBoard.translate(0, 2.65, 0);
+    const signBoard = new THREE.BoxGeometry(0.92, 0.92, 0.06);
+    signBoard.translate(0, 2.68, 0);
+
+    // Crisp painted Alpine European Highway Direction / Speed Road Sign texture!
+    const signCanvas = document.createElement('canvas');
+    signCanvas.width = 256;
+    signCanvas.height = 256;
+    const sctx = signCanvas.getContext('2d')!;
+    sctx.fillStyle = '#144c8a';
+    sctx.fillRect(0, 0, 256, 256);
+    sctx.strokeStyle = '#ffffff';
+    sctx.lineWidth = 10;
+    sctx.strokeRect(12, 12, 232, 232);
+    sctx.fillStyle = '#ffffff';
+    sctx.font = '700 34px Inter, sans-serif';
+    sctx.textAlign = 'center';
+    sctx.fillText('ORIZZONTE', 128, 86);
+    sctx.font = '700 28px Inter, sans-serif';
+    sctx.fillText('PASSO ↑', 128, 144);
+    sctx.fillStyle = '#f2c94c';
+    sctx.font = '700 38px Inter, sans-serif';
+    sctx.fillText('80 km/h', 128, 206);
+    const signTex = new THREE.CanvasTexture(signCanvas);
+    signTex.colorSpace = THREE.SRGBColorSpace;
 
     return {
       pineTreeGeo: pineFoliage,
@@ -142,9 +178,9 @@ export class WorldPropFactory {
         roughness: 0.35,
       }),
       signBoardMat: new THREE.MeshStandardMaterial({
-        color: 0x1d4f8a,
-        roughness: 0.38,
-        metalness: 0.15,
+        map: signTex,
+        roughness: 0.36,
+        metalness: 0.12,
       }),
       glbTemplates: new Map(),
     };
@@ -334,6 +370,25 @@ export class WorldPropFactory {
     const group = new THREE.Group();
     group.position.set(x, y, z);
     group.rotation.y = yaw;
+
+    // Use Colab Blender-modeled Italian Hillside Villa GLB when loaded!
+    const villaTemplate = kind === 'villa' ? this.assets.glbTemplates.get('villa') : undefined;
+    if (villaTemplate) {
+      const clone = villaTemplate.clone(true);
+      const scaleX = w / 11.2;
+      const scaleZ = d / 9.2;
+      const scaleY = h / 7.5;
+      clone.scale.set(scaleX, scaleY, scaleZ);
+      clone.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+        }
+      });
+      group.add(clone);
+      physics.addStaticBox(groupKey, x, y + h * 0.5, z, w * 0.5, h * 0.5 + 1.0, d * 0.5, yaw);
+      return group;
+    }
 
     const wallColors =
       kind === 'showroom'

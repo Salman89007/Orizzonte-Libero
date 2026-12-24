@@ -14,13 +14,16 @@ export interface VehicleLightState {
 }
 
 /**
- * Loads and binds a Colab Blender-exported luxury SUV GLB (LOD0 + LOD1) with:
- * - Dynamic clear-coat metallic paint swapping
- * - Independent suspension wheel hubs, spinning wheels, brake calipers & control arms
+ * Loads and binds a Google Colab Blender 4.2 LTS Draco-compressed luxury SUV GLB (LOD0 + LOD1):
+ * - Clear-coat metallic automotive paint swapping
+ * - Realistic underbody contact Ambient Occlusion shadow plane
+ * - Independent suspension wheel hubs, spinning wheels, brake calipers & forged control arms
  * - Animated steering wheel, power-folding mirrors & opening front doors
  * - Emissive headlights, DRLs, taillights, brake lights, reverse lights & amber indicators
  * - Real projected headlight SpotLights
- * - Live CanvasTexture cockpit instrument cluster (Escalade 55" OLED / LX 600 Tazuna)
+ * - Brand-authentic live CanvasTexture cockpit clusters:
+ *   * Cadillac Escalade: 55" Pillar-to-Pillar Curved OLED
+ *   * Lexus LX 600: Circular Tazuna Driver Gauge + 12.3" Daylight Navigation Map + 7" Climate/MTS Display
  */
 export class VehicleModel {
   public readonly root = new THREE.Group();
@@ -37,7 +40,6 @@ export class VehicleModel {
   private indLeftMats: THREE.MeshStandardMaterial[] = [];
   private indRightMats: THREE.MeshStandardMaterial[] = [];
 
-  // Dynamic rig nodes
   private wheelSteerPivots: (THREE.Object3D | null)[] = [null, null, null, null];
   private wheelSpinMeshes: (THREE.Object3D | null)[] = [null, null, null, null];
   private hubNodes: (THREE.Object3D | null)[] = [null, null, null, null];
@@ -49,20 +51,21 @@ export class VehicleModel {
   private mirrorLeftNode: THREE.Object3D | null = null;
   private mirrorRightNode: THREE.Object3D | null = null;
 
-  // Projected headlights
   private headSpotLeft: THREE.SpotLight;
   private headSpotRight: THREE.SpotLight;
   private headTargetLeft = new THREE.Object3D();
   private headTargetRight = new THREE.Object3D();
 
-  // Animated door & mirror state
+  private contactShadowMesh: THREE.Mesh;
+  private contactShadowTex: THREE.CanvasTexture;
+
   private doorAngle = 0;
   private mirrorFoldAngle = 0;
 
-  // Live interior digital cluster canvas
   private clusterCanvas: HTMLCanvasElement;
   private clusterCtx: CanvasRenderingContext2D;
   private clusterTexture: THREE.CanvasTexture;
+  private lowerScreenTexture: THREE.CanvasTexture;
   private clusterTimer = 0;
 
   private loadedModel: THREE.Object3D | null = null;
@@ -74,7 +77,7 @@ export class VehicleModel {
     this.root.name = `Vehicle_${spec.id}`;
     this.root.add(this.bodyGroup);
 
-    // Prepare live cockpit digital OLED/Tazuna dashboard canvas texture
+    // 1. Live Main Interior Display Canvas (Escalade 55" OLED / LX 600 Tazuna Gauge + 12.3" Map)
     this.clusterCanvas = document.createElement('canvas');
     this.clusterCanvas.width = 1024;
     this.clusterCanvas.height = 256;
@@ -83,7 +86,28 @@ export class VehicleModel {
     this.clusterTexture.colorSpace = THREE.SRGBColorSpace;
     this.redrawCluster(0, spec.powertrain.idleRpm, 'D1', 100, false, false, 0);
 
-    // Real projected headlight spotlights
+    // 2. Secondary 7" Lower Climate / Multi-Terrain Select Display (Lexus LX 600)
+    this.lowerScreenTexture = this.createLowerClimateTexture();
+
+    // 3. Soft Ground Contact Ambient Occlusion Shadow under SUV chassis
+    this.contactShadowTex = this.createContactShadowTexture();
+    const aoW = spec.dimensions.width * 1.24;
+    const aoL = spec.dimensions.length * 1.12;
+    const aoGeo = new THREE.PlaneGeometry(aoW, aoL);
+    aoGeo.rotateX(-Math.PI / 2);
+    const aoMat = new THREE.MeshBasicMaterial({
+      map: this.contactShadowTex,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+    this.contactShadowMesh = new THREE.Mesh(aoGeo, aoMat);
+    this.contactShadowMesh.position.set(0, 0.06, 0);
+    this.bodyGroup.add(this.contactShadowMesh);
+
+    // 4. Projected Real Headlight SpotLights
     this.headSpotLeft = new THREE.SpotLight(0xf6f9ff, 0, 95, Math.PI * 0.24, 0.55, 1.35);
     this.headSpotRight = new THREE.SpotLight(0xf6f9ff, 0, 95, Math.PI * 0.24, 0.55, 1.35);
     const frontZ = -spec.dimensions.length * 0.48;
@@ -98,6 +122,59 @@ export class VehicleModel {
     this.bodyGroup.add(this.headSpotLeft, this.headSpotRight, this.headTargetLeft, this.headTargetRight);
   }
 
+  private createContactShadowTexture(): THREE.CanvasTexture {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 512;
+    const ctx = c.getContext('2d')!;
+    const grad = ctx.createRadialGradient(128, 256, 36, 128, 256, 126);
+    grad.addColorStop(0, 'rgba(0,0,0,0.88)');
+    grad.addColorStop(0.55, 'rgba(0,0,0,0.62)');
+    grad.addColorStop(0.82, 'rgba(0,0,0,0.22)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.save();
+    ctx.scale(1, 2);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.restore();
+    const tex = new THREE.CanvasTexture(c);
+    return tex;
+  }
+
+  private createLowerClimateTexture(): THREE.CanvasTexture {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 256;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#0e131a';
+    ctx.fillRect(0, 0, 512, 256);
+    ctx.strokeStyle = '#3c4a5e';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(8, 8, 496, 240);
+
+    ctx.fillStyle = '#e8edf4';
+    ctx.font = '700 44px Rajdhani, Inter, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('22.0°', 32, 72);
+    ctx.textAlign = 'right';
+    ctx.fillText('22.0°', 480, 72);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#8fa4bd';
+    ctx.font = '600 22px Inter, sans-serif';
+    ctx.fillText('AUTO CLIMATE · SYNC', 256, 62);
+    ctx.fillStyle = '#d4a66a';
+    ctx.font = '700 26px Rajdhani, Inter, sans-serif';
+    ctx.fillText('MULTI-TERRAIN SELECT: AUTO', 256, 148);
+    ctx.fillStyle = '#6e8199';
+    ctx.font = '600 18px Inter, sans-serif';
+    ctx.fillText('AHC HEIGHT: NORMAL   ·   4WD LOCK: OFF', 256, 206);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
   async load(assetManager: AssetManager): Promise<void> {
     try {
       const scene = await assetManager.loadClonedScene(this.spec.modelUrls.lod0);
@@ -107,14 +184,10 @@ export class VehicleModel {
       this.bindBlenderRig(scene);
       this.bodyGroup.add(scene);
       this.applyPaint(this.currentPaint);
+      // Pre-warm LOD1 in AssetManager cache asynchronously
+      void assetManager.loadGLB(this.spec.modelUrls.lod1).catch(() => {});
     } catch (err) {
-      console.warn(`[VehicleModel] Blender GLB not yet present for ${this.spec.id}, using temporary physics-test rig:`, err);
-      this.clearPreviousModel();
-      this.isBlenderAssetLoaded = false;
-      const fallback = this.buildTemporaryPhysicsTestRig();
-      this.loadedModel = fallback;
-      this.bodyGroup.add(fallback);
-      this.applyPaint(this.currentPaint);
+      console.error(`[VehicleModel] Failed to load Colab Blender GLB for ${this.spec.id}:`, err);
     }
   }
 
@@ -143,10 +216,6 @@ export class VehicleModel {
     this.mirrorRightNode = null;
   }
 
-  /**
-   * Binds Blender-exported GLB meshes, PBR clear-coat paint, glass, live interior screens,
-   * steering wheel, doors, mirrors, lights, and 4 independent suspension wheels/calipers.
-   */
   private bindBlenderRig(scene: THREE.Object3D): void {
     const wheelNames = ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR'];
     const hubNames = ['Hub_FL', 'Hub_FR', 'Hub_RL', 'Hub_RR'];
@@ -157,27 +226,26 @@ export class VehicleModel {
     scene.traverse((obj) => {
       const name = obj.name;
 
-      // Capture rig nodes by Blender export name (glTF may append .001 or _0, so match prefix)
       for (let i = 0; i < 4; i++) {
-        if (name === wheelNames[i] || name.startsWith(wheelNames[i] + '.')) {
+        if (name === wheelNames[i]) {
           wheelsToWrap.push({ idx: i, node: obj });
-        } else if (name === hubNames[i] || name.startsWith(hubNames[i] + '.')) {
+        } else if (name === hubNames[i]) {
           this.hubNodes[i] = obj;
-        } else if (name === suspNames[i] || name.startsWith(suspNames[i] + '.')) {
+        } else if (name === suspNames[i]) {
           this.suspArmNodes[i] = obj;
         }
       }
 
-      if (name === 'SteeringWheel' || name.startsWith('SteeringWheel.')) {
+      if (name === 'SteeringWheel') {
         this.steeringWheelNode = obj;
         this.steeringWheelBaseQuat.copy(obj.quaternion);
-      } else if (name === 'Door_FL' || name.startsWith('Door_FL.')) {
+      } else if (name === 'Door_FL') {
         this.doorLeftNode = obj;
-      } else if (name === 'Door_FR' || name.startsWith('Door_FR.')) {
+      } else if (name === 'Door_FR') {
         this.doorRightNode = obj;
-      } else if (name === 'Mirror_L' || name.startsWith('Mirror_L.')) {
+      } else if (name === 'Mirror_L') {
         this.mirrorLeftNode = obj;
-      } else if (name === 'Mirror_R' || name.startsWith('Mirror_R.')) {
+      } else if (name === 'Mirror_R') {
         this.mirrorRightNode = obj;
       }
 
@@ -186,7 +254,6 @@ export class VehicleModel {
         mesh.castShadow = true;
         mesh.receiveShadow = true;
 
-        // Clone material(s) so paint/emissive edits never pollute GLB cache
         const mats = Array.isArray(mesh.material)
           ? mesh.material.map((m) => m.clone())
           : [mesh.material.clone()];
@@ -194,37 +261,34 @@ export class VehicleModel {
         for (let mIdx = 0; mIdx < mats.length; mIdx++) {
           let mat = mats[mIdx];
           const matName = (mat.name || '').toLowerCase();
-          const meshName = name.toLowerCase();
 
-          // Upgrade main body paint material to MeshPhysicalMaterial with authentic automotive clear-coat!
-          if (matName.includes('carpaint') || meshName.includes('paintbody')) {
+          if (matName.includes('carpaint')) {
             const phys = new THREE.MeshPhysicalMaterial({
               color: this.currentPaint.hex,
               metalness: this.currentPaint.metalness,
               roughness: this.currentPaint.roughness,
               clearcoat: this.currentPaint.clearcoat,
               clearcoatRoughness: this.currentPaint.clearcoatRoughness,
-              envMapIntensity: 1.35,
+              envMapIntensity: 1.45,
             });
             phys.name = mat.name;
             mat.dispose();
             mat = phys;
             mats[mIdx] = phys;
             this.paintMaterials.push(phys);
-          } else if (matName.includes('glass') || meshName.includes('windshield') || meshName.includes('window')) {
-            const isTint = matName.includes('tint') || meshName.includes('rear') || meshName.includes('privacy');
+          } else if (matName.includes('glass')) {
+            const isTint = matName.includes('tint') || matName.includes('privacy');
             const glass = new THREE.MeshPhysicalMaterial({
               color: isTint ? 0x0b1116 : 0x182632,
-              roughness: 0.06,
+              roughness: 0.05,
               metalness: 0.08,
-              transmission: isTint ? 0.35 : 0.72,
-              opacity: isTint ? 0.78 : 0.42,
+              opacity: isTint ? 0.80 : 0.34,
               transparent: true,
               ior: 1.5,
-              reflectivity: 0.9,
+              reflectivity: 0.92,
               clearcoat: 1.0,
               clearcoatRoughness: 0.04,
-              envMapIntensity: 1.5,
+              envMapIntensity: 1.55,
               depthWrite: false,
             });
             mat.dispose();
@@ -234,47 +298,59 @@ export class VehicleModel {
           } else if (matName.includes('chrome')) {
             if (mat instanceof THREE.MeshStandardMaterial) {
               mat.metalness = 0.98;
-              mat.roughness = 0.08;
-              mat.envMapIntensity = 1.6;
+              mat.roughness = 0.06;
+              mat.envMapIntensity = 1.65;
             }
-          } else if (matName.includes('screen') || matName.includes('oled') || meshName.includes('display')) {
+          } else if (matName.includes('oled')) {
             const screenMat = new THREE.MeshStandardMaterial({
               map: this.clusterTexture,
               emissiveMap: this.clusterTexture,
               emissive: new THREE.Color(0xffffff),
-              emissiveIntensity: 1.05,
+              emissiveIntensity: 1.1,
               roughness: 0.14,
               metalness: 0.05,
             });
             mat.dispose();
             mat = screenMat;
             mats[mIdx] = screenMat;
+          } else if (matName.includes('screen_gauge')) {
+            const lowerMat = new THREE.MeshStandardMaterial({
+              map: this.lowerScreenTexture,
+              emissiveMap: this.lowerScreenTexture,
+              emissive: new THREE.Color(0xffffff),
+              emissiveIntensity: 0.95,
+              roughness: 0.16,
+              metalness: 0.05,
+            });
+            mat.dispose();
+            mat = lowerMat;
+            mats[mIdx] = lowerMat;
           } else if (mat instanceof THREE.MeshStandardMaterial) {
-            if (matName.includes('headlight') || meshName.includes('headlight')) {
+            if (matName.includes('headlight')) {
               mat.emissive = new THREE.Color(0xf4f8ff);
               mat.emissiveIntensity = 0.25;
               this.headlightMats.push(mat);
-            } else if (matName.includes('drl') || meshName.includes('drl')) {
+            } else if (matName.includes('drl')) {
               mat.emissive = new THREE.Color(0xffffff);
               mat.emissiveIntensity = 2.4;
               this.drlMats.push(mat);
-            } else if (matName.includes('taillight') || meshName.includes('taillight')) {
+            } else if (matName.includes('taillight')) {
               mat.emissive = new THREE.Color(0xd81212);
-              mat.emissiveIntensity = 1.4;
+              mat.emissiveIntensity = 1.5;
               this.taillightMats.push(mat);
-            } else if (matName.includes('brake') || meshName.includes('brakelight')) {
+            } else if (matName.includes('brake')) {
               mat.emissive = new THREE.Color(0xff1810);
               mat.emissiveIntensity = 0.25;
               this.brakeMats.push(mat);
-            } else if (matName.includes('reverse') || meshName.includes('reverselight')) {
+            } else if (matName.includes('reverse')) {
               mat.emissive = new THREE.Color(0xffffff);
               mat.emissiveIntensity = 0.0;
               this.reverseMats.push(mat);
-            } else if (matName.includes('ind_l') || meshName.includes('indicator_l')) {
+            } else if (matName.includes('ind_l')) {
               mat.emissive = new THREE.Color(0xff9400);
               mat.emissiveIntensity = 0.0;
               this.indLeftMats.push(mat);
-            } else if (matName.includes('ind_r') || meshName.includes('indicator_r')) {
+            } else if (matName.includes('ind_r')) {
               mat.emissive = new THREE.Color(0xff9400);
               mat.emissiveIntensity = 0.0;
               this.indRightMats.push(mat);
@@ -286,7 +362,6 @@ export class VehicleModel {
       }
     });
 
-    // Wrap each Blender wheel node inside a clean SteerPivot so Y steering & X spin never gimbal-lock!
     for (const { idx, node } of wheelsToWrap) {
       const parent = node.parent || scene;
       const steerPivot = new THREE.Group();
@@ -297,7 +372,6 @@ export class VehicleModel {
       node.position.set(0, 0, 0);
       steerPivot.add(node);
 
-      // Move brake caliper/hub into steerPivot too so caliper steers with front wheel without spinning!
       const hub = this.hubNodes[idx];
       if (hub) {
         hub.position.sub(steerPivot.position);
@@ -307,50 +381,6 @@ export class VehicleModel {
       this.wheelSteerPivots[idx] = steerPivot;
       this.wheelSpinMeshes[idx] = node;
     }
-  }
-
-  /**
-   * Temporary structural test rig ONLY used before Milestone 2 Colab Blender GLBs are generated.
-   */
-  private buildTemporaryPhysicsTestRig(): THREE.Group {
-    const g = new THREE.Group();
-    const { length, width, height } = this.spec.dimensions;
-    const paint = new THREE.MeshPhysicalMaterial({
-      color: this.currentPaint.hex,
-      metalness: this.currentPaint.metalness,
-      roughness: this.currentPaint.roughness,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.06,
-    });
-    this.paintMaterials.push(paint);
-
-    const body = new THREE.Mesh(new THREE.BoxGeometry(width, height * 0.46, length), paint);
-    body.position.y = 0.92;
-    body.castShadow = true;
-    body.receiveShadow = true;
-    g.add(body);
-
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(width * 0.88, height * 0.36, length * 0.54), paint);
-    cabin.position.set(0, 1.56, 0.3);
-    cabin.castShadow = true;
-    g.add(cabin);
-
-    const wheelGeo = new THREE.CylinderGeometry(this.spec.wheelRadius, this.spec.wheelRadius, this.spec.wheelWidth, 24);
-    wheelGeo.rotateZ(Math.PI / 2);
-    const tireMat = new THREE.MeshStandardMaterial({ color: 0x1c1e22, roughness: 0.85 });
-
-    for (let i = 0; i < 4; i++) {
-      const m = this.spec.wheels[i];
-      const pivot = new THREE.Group();
-      pivot.position.set(m.anchor[0], m.anchor[1] - this.spec.suspension.restLength, m.anchor[2]);
-      const wheel = new THREE.Mesh(wheelGeo, tireMat);
-      wheel.castShadow = true;
-      pivot.add(wheel);
-      g.add(pivot);
-      this.wheelSteerPivots[i] = pivot;
-      this.wheelSpinMeshes[i] = wheel;
-    }
-    return g;
   }
 
   applyPaint(swatch: PaintSwatch): void {
@@ -388,9 +418,11 @@ export class VehicleModel {
     this.root.position.copy(position);
     this.root.quaternion.copy(quaternion);
 
-    // 1. Update independent wheel positions, steering, rotation & suspension control arm pitch
+    // 1. Update independent wheel suspension, front steering, spin & suspension wishbones
+    let avgSuspY = 0;
     for (let i = 0; i < 4; i++) {
       const w = wheels[i];
+      avgSuspY += w.localWheelCenter.y - this.spec.wheelRadius;
       const pivot = this.wheelSteerPivots[i];
       const spin = this.wheelSpinMeshes[i];
       if (pivot) {
@@ -406,8 +438,9 @@ export class VehicleModel {
         arm.rotation.z = sign * (w.compression - this.spec.suspension.maxTravel * 0.45) * 1.4;
       }
     }
+    this.contactShadowMesh.position.y = avgSuspY * 0.25 + 0.04;
 
-    // 2. Animate interior steering wheel (rotates realistically along steering column axis)
+    // 2. Animate interior steering wheel smoothly along steering column
     if (this.steeringWheelNode) {
       const maxSteer = this.spec.steering.maxSteerAngleRad;
       const wheelRot = (steerAngle / Math.max(0.1, maxSteer)) * 2.65;
@@ -415,8 +448,8 @@ export class VehicleModel {
       this.steeringWheelNode.rotateZ(wheelRot);
     }
 
-    // 3. Smoothly animate front doors & power-folding mirrors
-    const targetDoor = lights.doorsOpen ? 0.92 : 0;
+    // 3. Animate hinged front doors & power-folding mirrors
+    const targetDoor = lights.doorsOpen ? 0.90 : 0;
     this.doorAngle = THREE.MathUtils.lerp(this.doorAngle, targetDoor, Math.min(1, dt * 6));
     if (this.doorLeftNode) this.doorLeftNode.rotation.y = -this.doorAngle;
     if (this.doorRightNode) this.doorRightNode.rotation.y = this.doorAngle;
@@ -426,33 +459,26 @@ export class VehicleModel {
     if (this.mirrorLeftNode) this.mirrorLeftNode.rotation.y = this.mirrorFoldAngle;
     if (this.mirrorRightNode) this.mirrorRightNode.rotation.y = -this.mirrorFoldAngle;
 
-    // 4. Update headlights, DRLs, taillights, brake, reverse & indicator emissives
-    const headIntensity = lights.headlights === 2 ? 5.2 : lights.headlights === 1 ? 3.0 : 0.15;
+    // 4. Update lights & headlights spotlights
+    const headIntensity = lights.headlights === 2 ? 5.2 : lights.headlights === 1 ? 3.0 : 0.18;
     for (const m of this.headlightMats) m.emissiveIntensity = headIntensity;
-    for (const m of this.drlMats) m.emissiveIntensity = lights.headlights > 0 ? 3.2 : 2.1;
+    for (const m of this.drlMats) m.emissiveIntensity = lights.headlights > 0 ? 3.2 : 2.3;
 
-    const spotPower = lights.headlights === 2 ? 180 : lights.headlights === 1 ? 95 : 0;
+    const spotPower = lights.headlights === 2 ? 185 : lights.headlights === 1 ? 95 : 0;
     const spotDist = lights.headlights === 2 ? 125 : 80;
     this.headSpotLeft.intensity = spotPower;
     this.headSpotRight.intensity = spotPower;
     this.headSpotLeft.distance = spotDist;
     this.headSpotRight.distance = spotDist;
 
-    const tailIntensity = lights.braking ? 3.8 : lights.headlights > 0 ? 2.2 : 0.95;
+    const tailIntensity = lights.braking ? 3.8 : lights.headlights > 0 ? 2.3 : 1.05;
     for (const m of this.taillightMats) m.emissiveIntensity = tailIntensity;
+    for (const m of this.brakeMats) m.emissiveIntensity = lights.braking ? 5.2 : 0.14;
+    for (const m of this.reverseMats) m.emissiveIntensity = lights.reversing ? 4.4 : 0.0;
+    for (const m of this.indLeftMats) m.emissiveIntensity = lights.leftIndicatorOn ? 4.8 : 0.0;
+    for (const m of this.indRightMats) m.emissiveIntensity = lights.rightIndicatorOn ? 4.8 : 0.0;
 
-    const brakeIntensity = lights.braking ? 5.2 : 0.12;
-    for (const m of this.brakeMats) m.emissiveIntensity = brakeIntensity;
-
-    const revIntensity = lights.reversing ? 4.4 : 0.0;
-    for (const m of this.reverseMats) m.emissiveIntensity = revIntensity;
-
-    const indL = lights.leftIndicatorOn ? 4.8 : 0.0;
-    const indR = lights.rightIndicatorOn ? 4.8 : 0.0;
-    for (const m of this.indLeftMats) m.emissiveIntensity = indL;
-    for (const m of this.indRightMats) m.emissiveIntensity = indR;
-
-    // 5. Refresh live interior digital display at 15 Hz
+    // 5. Refresh live cockpit displays at 15 Hz
     this.clusterTimer += dt;
     if (this.clusterTimer > 0.066) {
       this.clusterTimer = 0;
@@ -480,96 +506,198 @@ export class VehicleModel {
     const ctx = this.clusterCtx;
     const w = this.clusterCanvas.width;
     const h = this.clusterCanvas.height;
-
-    const isEscalade = this.spec.id === 'escalade';
-
-    // Deep luxury OLED black background
-    ctx.fillStyle = isEscalade ? '#070a10' : '#090b0f';
-    ctx.fillRect(0, 0, w, h);
-
-    // Subtle luxury horizon accent stripe
-    const grad = ctx.createLinearGradient(0, 0, w, 0);
-    grad.addColorStop(0, isEscalade ? '#19355c' : '#3a2b1d');
-    grad.addColorStop(0.5, isEscalade ? '#3a7bd5' : '#b88a52');
-    grad.addColorStop(1, isEscalade ? '#19355c' : '#3a2b1d');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, h - 8, w, 8);
-
-    // Driver gauge cluster on left third (Escalade curved 55" OLED spans full dash!)
-    const cx = 230;
     const rpmNorm = Math.min(1, rpm / this.spec.powertrain.redlineRpm);
 
-    // RPM arc bar
-    ctx.strokeStyle = '#1e2838';
-    ctx.lineWidth = 14;
-    ctx.beginPath();
-    ctx.arc(cx, 152, 88, Math.PI * 0.85, Math.PI * 2.15);
-    ctx.stroke();
+    if (this.spec.id === 'lx600') {
+      // === LEXUS LX 600 TAZUNA COCKPIT (Matched to Reference Photos 7 & 8!) ===
+      ctx.fillStyle = '#090c12';
+      ctx.fillRect(0, 0, w, h);
 
-    ctx.strokeStyle = rpmNorm > 0.84 ? '#ff3b30' : isEscalade ? '#4da3ff' : '#d6a461';
-    ctx.beginPath();
-    ctx.arc(cx, 152, 88, Math.PI * 0.85, Math.PI * (0.85 + rpmNorm * 1.3));
-    ctx.stroke();
+      // Left Half (u=0..0.44): Hooded Circular Lexus LX 600 Digital Instrument Cluster (Photo 8!)
+      const cx = 225;
+      const cy = 132;
+      // Outer metallic chrome-blue halo ring
+      ctx.strokeStyle = '#253247';
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 92, 0, Math.PI * 2);
+      ctx.stroke();
 
-    // Digital speed & gear
-    ctx.fillStyle = '#f4f7fb';
-    ctx.font = '700 66px Rajdhani, Inter, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(Math.round(speedKmh).toString(), cx, 156);
+      // Active RPM ring arc (ice-white to crimson redline!)
+      ctx.strokeStyle = rpmNorm > 0.85 ? '#ff3b30' : '#dbe7f5';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 92, Math.PI * 0.78, Math.PI * (0.78 + rpmNorm * 1.44));
+      ctx.stroke();
 
-    ctx.fillStyle = '#8fa3be';
-    ctx.font = '600 18px Inter, sans-serif';
-    ctx.fillText('KM/H', cx, 182);
+      // Redline zone indicator 6-7k
+      ctx.strokeStyle = '#d92828';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 92, Math.PI * 1.98, Math.PI * 2.22);
+      ctx.stroke();
 
-    ctx.fillStyle = isEscalade ? '#5cb0ff' : '#e0b072';
-    ctx.font = '700 28px Rajdhani, sans-serif';
-    ctx.fillText(gearLabel, cx, 218);
+      // Center digital speed readout (Photo 8!)
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 60px Rajdhani, Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(Math.round(speedKmh).toString(), cx, cy + 12);
 
-    // Indicators & headlight icon
-    if (indL) {
-      ctx.fillStyle = '#28e06c';
-      ctx.font = '700 30px sans-serif';
-      ctx.fillText('◀', cx - 120, 74);
+      ctx.fillStyle = '#9db0c7';
+      ctx.font = '600 16px Inter, sans-serif';
+      ctx.fillText('km/h', cx, cy + 36);
+
+      ctx.fillStyle = '#e0b072';
+      ctx.font = '700 24px Rajdhani, sans-serif';
+      ctx.fillText(gearLabel, cx, cy + 68);
+
+      // Fuel mini-gauge on right edge of binnacle
+      ctx.fillStyle = '#1f2937';
+      ctx.fillRect(352, 92, 14, 96);
+      const fuelH = Math.max(4, (fuelPct / 100) * 96);
+      ctx.fillStyle = fuelPct < 18 ? '#ff4444' : '#e5ebf2';
+      ctx.fillRect(352, 188 - fuelH, 14, fuelH);
+      ctx.fillStyle = '#8fa4bd';
+      ctx.font = '600 13px Inter, sans-serif';
+      ctx.fillText('F', 359, 82);
+      ctx.fillText('E', 359, 206);
+
+      if (indL) {
+        ctx.fillStyle = '#28e06c';
+        ctx.font = '700 26px sans-serif';
+        ctx.fillText('◀', 96, 62);
+      }
+      if (indR) {
+        ctx.fillStyle = '#28e06c';
+        ctx.font = '700 26px sans-serif';
+        ctx.fillText('▶', 348, 62);
+      }
+
+      // Right Half (u=0.47..1.0): Floating 12.3" Daylight Lexus Navigation Map Display (Photo 7!)
+      ctx.fillStyle = '#eaeee9';
+      ctx.fillRect(480, 14, 524, 228);
+      // Alpine parks & lake geometry on map
+      ctx.fillStyle = '#cce0c4';
+      ctx.fillRect(500, 26, 175, 110);
+      ctx.fillRect(820, 110, 165, 116);
+      ctx.fillStyle = '#b4d6ea';
+      ctx.beginPath();
+      ctx.ellipse(620, 195, 110, 42, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Road lines on nav map
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(490, 145);
+      ctx.quadraticCurveTo(720, 100, 995, 160);
+      ctx.moveTo(740, 20);
+      ctx.lineTo(740, 238);
+      ctx.stroke();
+      ctx.strokeStyle = '#4a8fe7';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(740, 220);
+      ctx.lineTo(740, 128);
+      ctx.lineTo(940, 148);
+      ctx.stroke();
+      // Navigation chevron
+      ctx.fillStyle = '#1e58c8';
+      ctx.beginPath();
+      ctx.moveTo(740, 112);
+      ctx.lineTo(752, 138);
+      ctx.lineTo(740, 132);
+      ctx.lineTo(728, 138);
+      ctx.closePath();
+      ctx.fill();
+      // Top-left map status card
+      ctx.fillStyle = 'rgba(20, 26, 36, 0.88)';
+      ctx.fillRect(496, 26, 210, 46);
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'left';
+      ctx.font = '600 17px Inter, sans-serif';
+      ctx.fillText('ORIZZONTE NAV · LX 600', 508, 55);
+    } else {
+      // === 2025 CADILLAC ESCALADE 55" PILLAR-TO-PILLAR CURVED OLED ===
+      ctx.fillStyle = '#06090f';
+      ctx.fillRect(0, 0, w, h);
+
+      const grad = ctx.createLinearGradient(0, 0, w, 0);
+      grad.addColorStop(0, '#142a4a');
+      grad.addColorStop(0.5, '#3b82d6');
+      grad.addColorStop(1, '#142a4a');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, h - 7, w, 7);
+
+      const cx = 215;
+      ctx.strokeStyle = '#1b2638';
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.arc(cx, 148, 86, Math.PI * 0.82, Math.PI * 2.18);
+      ctx.stroke();
+
+      ctx.strokeStyle = rpmNorm > 0.84 ? '#ff3b30' : '#4da3ff';
+      ctx.beginPath();
+      ctx.arc(cx, 148, 86, Math.PI * 0.82, Math.PI * (0.82 + rpmNorm * 1.36));
+      ctx.stroke();
+
+      ctx.fillStyle = '#f5f8fc';
+      ctx.font = '700 66px Rajdhani, Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(Math.round(speedKmh).toString(), cx, 152);
+      ctx.fillStyle = '#8da4bf';
+      ctx.font = '600 16px Inter, sans-serif';
+      ctx.fillText('KM/H', cx, 178);
+      ctx.fillStyle = '#5eb2ff';
+      ctx.font = '700 28px Rajdhani, sans-serif';
+      ctx.fillText(gearLabel, cx, 214);
+
+      if (indL) {
+        ctx.fillStyle = '#28e06c';
+        ctx.font = '700 28px sans-serif';
+        ctx.fillText('◀', cx - 118, 68);
+      }
+      if (indR) {
+        ctx.fillStyle = '#28e06c';
+        ctx.font = '700 28px sans-serif';
+        ctx.fillText('▶', cx + 118, 68);
+      }
+      if (headlights > 0) {
+        ctx.fillStyle = headlights === 2 ? '#4da3ff' : '#28e06c';
+        ctx.font = '600 16px Inter, sans-serif';
+        ctx.fillText(headlights === 2 ? 'HIGH BEAM' : 'LOW BEAM', cx, 50);
+      }
+
+      // Center Cadillac CUE Infotainment & Passenger OLED Wing
+      ctx.fillStyle = '#0e1420';
+      ctx.fillRect(390, 22, 608, 206);
+      ctx.strokeStyle = '#2a4670';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(390, 22, 608, 206);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#e8eff7';
+      ctx.font = '600 22px Inter, sans-serif';
+      ctx.fillText('CADILLAC ESCALADE · 55" CURVED OLED', 416, 62);
+      ctx.fillStyle = '#8ea2ba';
+      ctx.font = '500 18px Inter, sans-serif';
+      ctx.fillText(`6.2L V8 · FUEL ${Math.round(fuelPct)}% · AIR RIDE ADAPTIVE`, 416, 102);
+      ctx.fillText('AKG STUDIO REFERENCE 36-SPEAKER · ORIZZONTE NAV', 416, 138);
+
+      ctx.fillStyle = '#1b2638';
+      ctx.fillRect(416, 168, 260, 14);
+      ctx.fillStyle = fuelPct < 18 ? '#ff4444' : '#4da3ff';
+      ctx.fillRect(416, 168, Math.max(4, (fuelPct / 100) * 260), 14);
     }
-    if (indR) {
-      ctx.fillStyle = '#28e06c';
-      ctx.font = '700 30px sans-serif';
-      ctx.fillText('▶', cx + 120, 74);
-    }
-    if (headlights > 0) {
-      ctx.fillStyle = headlights === 2 ? '#4da3ff' : '#28e06c';
-      ctx.font = '600 18px Inter, sans-serif';
-      ctx.fillText(headlights === 2 ? 'HIGH' : 'LOW', cx, 58);
-    }
-
-    // Center Infotainment Panel: Orizzonte Libero Navigation & Telemetry
-    ctx.fillStyle = '#101620';
-    ctx.fillRect(420, 26, 560, 198);
-    ctx.strokeStyle = isEscalade ? '#2c4a75' : '#5e4933';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(420, 26, 560, 198);
-
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#e5ebf2';
-    ctx.font = '600 24px Inter, sans-serif';
-    ctx.fillText(isEscalade ? 'CADILLAC CUE · ORIZZONTE NAV' : 'LEXUS INTERFACE · ORIZZONTE', 446, 68);
-
-    ctx.fillStyle = '#8fa2b8';
-    ctx.font = '500 19px Inter, sans-serif';
-    ctx.fillText(`FUEL ${Math.round(fuelPct)}%  ·  ${this.spec.engineLabel}`, 446, 108);
-    ctx.fillText(`DRIVE MODE: LUXURY TOURING AWD`, 446, 144);
-
-    // Fuel progress bar inside screen
-    ctx.fillStyle = '#1f2937';
-    ctx.fillRect(446, 172, 240, 14);
-    ctx.fillStyle = fuelPct < 15 ? '#ff4d4d' : isEscalade ? '#4da3ff' : '#d6a461';
-    ctx.fillRect(446, 172, Math.max(4, (fuelPct / 100) * 240), 14);
 
     this.clusterTexture.needsUpdate = true;
   }
 
   dispose(): void {
     this.clearPreviousModel();
+    this.contactShadowMesh.geometry.dispose();
+    (this.contactShadowMesh.material as THREE.Material).dispose();
+    this.contactShadowTex.dispose();
     this.clusterTexture.dispose();
+    this.lowerScreenTexture.dispose();
   }
 }

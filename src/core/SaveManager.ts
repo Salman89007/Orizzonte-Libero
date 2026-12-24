@@ -1,6 +1,6 @@
 import { GameSettings, GraphicsPreset, WeatherType, eventBus } from './EventBus';
 
-const STORAGE_KEY = 'orizzonte_libero_settings_v1';
+const STORAGE_KEY = 'orizzonte_libero_settings_v2';
 
 export const DEFAULT_SETTINGS: GameSettings = {
   graphicsPreset: 'high',
@@ -17,7 +17,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   steeringSensitivity: 1.0,
   weather: 'clear',
   timeOfDay: 15.2, // Late afternoon sunlit Alpine golden-clear sky
-  selectedVehicle: 'escalade',
+  selectedVehicle: 'lx600',
   selectedPaintIndex: {
     escalade: 0,
     lx600: 0,
