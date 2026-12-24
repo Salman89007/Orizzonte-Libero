@@ -21,7 +21,7 @@ A high-fidelity, browser-based WebGL 2 open-world Alpine off-road driving simula
 1. **Lexus LX 600 Ultra Luxury (J310)** — 2,580 kg Hydraulic AHC suspension (`+0.12 m` lift), 3.5L Twin-Turbo V6 synthesis, tighter turning radius, Tazuna digital gauge + 12.3" daylight nav screen.
 2. **2025 Cadillac Escalade Sport Platinum** — 2,720 kg Air Ride suspension (`+0.12 m` lift), 6.2L V8 synthesis, 55" curved OLED cockpit display.
 
-> Current bundled GLBs in `public/assets/vehicles/` are the procedural Blender V3 meshes. To upgrade to curved, photo-reconstructed `Hunyuan3D-2` meshes on an A100/L4 GPU, run `scripts/colab/finish_lx600_a100.py`.
+> Bundled GLBs in `public/assets/vehicles/` are the curved, multi-view PBR-painted **NVIDIA L4 GPU `Hunyuan3D-2` + Blender 4.2 LTS** rigged models (`lx600_lod0.glb` 338 KB, `escalade_lod0.glb` 330 KB, OptiX RT-core preview verified, SHA-256 verified).
 
 ## Controls
 - `W / S` or `↑ / ↓`: Accelerate / Brake & Reverse

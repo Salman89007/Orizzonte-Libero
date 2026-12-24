@@ -258,7 +258,7 @@ export class DustEffects {
       this.colors[i * 3 + 1] = p.g;
       this.colors[i * 3 + 2] = p.b;
       this.sizes[i] = p.startSize + (p.endSize - p.startSize) * Math.sqrt(t);
-      this.alphas[i] = 0.34 * fadeIn * fadeOut;
+      this.alphas[i] = (p.r > 0.64 && p.g > 0.64 ? 0.14 : 0.32) * fadeIn * fadeOut;
     }
 
     if (anyDirty) {

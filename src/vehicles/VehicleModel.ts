@@ -42,6 +42,7 @@ export class VehicleModel {
 
   private wheelSteerPivots: (THREE.Object3D | null)[] = [null, null, null, null];
   private wheelSpinMeshes: (THREE.Object3D | null)[] = [null, null, null, null];
+  private wheelBasePositions: (THREE.Vector3 | null)[] = [null, null, null, null];
   private hubNodes: (THREE.Object3D | null)[] = [null, null, null, null];
   private suspArmNodes: (THREE.Object3D | null)[] = [null, null, null, null];
   private steeringWheelNode: THREE.Object3D | null = null;
@@ -207,6 +208,7 @@ export class VehicleModel {
     this.indRightMats = [];
     this.wheelSteerPivots = [null, null, null, null];
     this.wheelSpinMeshes = [null, null, null, null];
+    this.wheelBasePositions = [null, null, null, null];
     this.hubNodes = [null, null, null, null];
     this.suspArmNodes = [null, null, null, null];
     this.steeringWheelNode = null;
@@ -239,6 +241,9 @@ export class VehicleModel {
       if (name === 'SteeringWheel') {
         this.steeringWheelNode = obj;
         this.steeringWheelBaseQuat.copy(obj.quaternion);
+      } else if (name.startsWith('WheelWell_')) {
+        // Hide static dark wheel-well cylinder tubs that visually protrude past curved GPU arches
+        obj.visible = false;
       } else if (name === 'Door_FL') {
         this.doorLeftNode = obj;
       } else if (name === 'Door_FR') {
@@ -387,6 +392,7 @@ export class VehicleModel {
 
     for (const { idx, node } of wheelsToWrap) {
       const parent = node.parent || scene;
+      this.wheelBasePositions[idx] = node.position.clone();
       const steerPivot = new THREE.Group();
       steerPivot.name = `SteerPivot_${idx}`;
       steerPivot.position.copy(node.position);
@@ -456,7 +462,13 @@ export class VehicleModel {
       const pivot = this.wheelSteerPivots[i];
       const spin = this.wheelSpinMeshes[i];
       if (pivot) {
-        pivot.position.copy(w.localWheelCenter);
+        const base = this.wheelBasePositions[i];
+        if (base) {
+          // Preserve exact GLB wheel-arch X/Z alignment while driving Y purely from live suspension travel!
+          pivot.position.set(base.x, w.localWheelCenter.y, base.z);
+        } else {
+          pivot.position.copy(w.localWheelCenter);
+        }
         pivot.rotation.y = w.steerAngle;
       }
       if (spin) {

@@ -208,7 +208,10 @@ export class TerrainSystem {
   getDriveableSurface = (x: number, z: number): { height: number; surface: SurfaceType } => {
     const rq = this.roads.query(x, z);
     if (rq.sample && rq.distance <= rq.halfWidth + 0.5) {
-      return { height: rq.elevation, surface: rq.isPaved ? 'asphalt' : 'dirt' };
+      // Match exact raised road ribbon yLift in RoadMeshBuilder (prevents bottom of tires sinking into asphalt!)
+      const isBridgeOrTunnel = rq.isBridge || rq.isTunnel;
+      const yLift = isBridgeOrTunnel ? 0.04 : 0.14;
+      return { height: rq.elevation + yLift, surface: rq.isPaved ? 'asphalt' : 'dirt' };
     }
     const s = this.sample(x, z);
     return { height: s.height, surface: s.surface };

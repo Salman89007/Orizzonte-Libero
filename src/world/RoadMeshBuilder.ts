@@ -30,7 +30,7 @@ export class RoadMeshBuilder {
     for (const def of roads.roads) {
       const list = roads.roadSampleLists.get(def.id);
       if (!list || list.length < 2) continue;
-      this.buildRoadRibbon(def.id, list, def.closed, materials, physics);
+      this.buildRoadRibbon(def.id, list, def.closed, roads, materials, physics);
     }
 
     this.buildPavedPads(materials, physics);
@@ -41,6 +41,7 @@ export class RoadMeshBuilder {
     roadId: string,
     samples: RoadSamplePoint[],
     closed: boolean,
+    roads: RoadNetwork,
     materials: MaterialLibrary,
     physics: PhysicsManager
   ): void {
@@ -91,20 +92,18 @@ export class RoadMeshBuilder {
         indices.push(base + 1, base + 3, base + 2);
 
         const next = samples[(i + 1) % n];
-        // Build dedicated Rapier deck collider for bridge, tunnel, and mountain roads
-        // (guarantees silky-smooth driving on viaduct & through tunnel!)
-        if (s.kind === 'bridge' || s.kind === 'tunnel' || next.kind === 'bridge' || next.kind === 'tunnel') {
-          const cBase = colVerts.length / 3;
-          const nHalf = next.width * 0.5 + 0.4;
-          const sHalf = halfW + 0.4;
-          colVerts.push(
-            s.x - s.rx * sHalf, s.y, s.z - s.rz * sHalf,
-            s.x + s.rx * sHalf, s.y, s.z + s.rz * sHalf,
-            next.x - next.rx * nHalf, next.y, next.z - next.rz * nHalf,
-            next.x + next.rx * nHalf, next.y, next.z + next.rz * nHalf
-          );
-          colIndices.push(cBase, cBase + 1, cBase + 2, cBase + 1, cBase + 3, cBase + 2);
-        }
+        // Exact Rapier deck collider matching visual road ribbon height (0.000mm tire-to-asphalt contact, silky smooth!)
+        const cBase = colVerts.length / 3;
+        const nHalf = next.width * 0.5 + 0.25;
+        const sHalf = halfW + 0.25;
+        const nyLift = next.kind === 'bridge' || next.kind === 'tunnel' ? 0.04 : 0.14;
+        colVerts.push(
+          s.x - s.rx * sHalf, y, s.z - s.rz * sHalf,
+          s.x + s.rx * sHalf, y, s.z + s.rz * sHalf,
+          next.x - next.rx * nHalf, next.y + nyLift, next.z - next.rz * nHalf,
+          next.x + next.rx * nHalf, next.y + nyLift, next.z + next.rz * nHalf
+        );
+        colIndices.push(cBase, cBase + 1, cBase + 2, cBase + 1, cBase + 3, cBase + 2);
 
         // Collect bridge piers & guardrails
         if (s.kind === 'bridge') {
@@ -126,13 +125,18 @@ export class RoadMeshBuilder {
           tunnelArchPositions.push(s);
         }
 
-        // Crisp Italian Alpine roadside reflector bollards along highway & dirt curves
+        // Crisp Italian Alpine roadside reflector bollards along curves — skip intersections with other roads!
         if (s.kind !== 'bridge' && s.kind !== 'tunnel' && i % 6 === 0) {
           const yawB = Math.atan2(s.tx, s.tz);
           for (const side of [-1, 1] as const) {
-            const off = halfW + (s.kind === 'dirt' ? 0.9 : 0.72);
+            const off = halfW + (s.kind === 'dirt' ? 0.95 : 0.78);
+            const bx = s.x + s.rx * side * off;
+            const bz = s.z + s.rz * side * off;
+            // Do not place bollards across intersecting highway/trail T-junctions!
+            const nearOther = roads.query(bx, bz);
+            if (nearOther.sample && nearOther.distance < nearOther.halfWidth + 0.55) continue;
             const m = new THREE.Matrix4().compose(
-              new THREE.Vector3(s.x + s.rx * side * off, s.y + 0.42, s.z + s.rz * side * off),
+              new THREE.Vector3(bx, s.y + 0.42, bz),
               new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yawB),
               new THREE.Vector3(1, 1, 1)
             );

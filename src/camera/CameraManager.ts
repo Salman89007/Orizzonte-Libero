@@ -146,13 +146,13 @@ export class CameraManager {
     } else {
       this.showroomAngle += dt * 0.22;
     }
-    const radius = 6.2;
+    const radius = 6.9;
     const camX = target.position.x + Math.sin(this.showroomAngle) * radius;
     const camZ = target.position.z + Math.cos(this.showroomAngle) * radius;
-    const camY = target.position.y + 1.85;
+    const camY = target.position.y + 2.15;
 
     this.currentPos.lerp(this._desiredPos.set(camX, camY, camZ), Math.min(1, dt * 6));
-    this._desiredLook.set(target.position.x, target.position.y + 1.05, target.position.z);
+    this._desiredLook.set(target.position.x, target.position.y + 0.72, target.position.z);
     this.currentLook.lerp(this._desiredLook, Math.min(1, dt * 8));
 
     this.camera.position.copy(this.currentPos);
