@@ -1,0 +1,22 @@
+{
+  "name": "orizzonte-libero",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Orizzonte Libero — High-Fidelity Open-World 3D Luxury SUV Driving Simulator (Cadillac Escalade & Lexus LX 600)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.14.0",
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.172.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0"
+  }
+}
