@@ -1,13 +1,9 @@
 """
-Shared Blender 4.2 LTS Automotive Surfacing & Export Library (V2 Showroom Grade) for Orizzonte Libero.
+Shared Blender 4.2 LTS Automotive Surfacing & Export Library (V3 Watertight Class-A) for Orizzonte Libero.
 Verified Coordinate Convention (Blender -> glTF export_yup=True -> Three.js):
   - Blender +X -> Three.js +X (Right)
   - Blender +Y -> Three.js -Z (Forward)
   - Blender +Z -> Three.js +Y (Up)
-Right-handed tumblehome rule around +Y (Forward):
-  - Positive Y-rotation tilts +Z (top) toward +X (right).
-  - Therefore LEFT side (side = -1) leans INWARD (+X) with POSITIVE angle: (-side * angle_rad)!
-  - And RIGHT side (side = +1) leans INWARD (-X) with NEGATIVE angle: (-side * angle_rad)!
 """
 
 import math
@@ -59,9 +55,9 @@ def make_pbr_mat(
 
 def create_common_materials(paint_rgba=(0.06, 0.07, 0.09, 1.0), interior_leather=(0.11, 0.11, 0.12, 1.0)):
     return {
-        "paint": make_pbr_mat("CarPaint_Main", paint_rgba, metallic=0.86, roughness=0.15, coat_weight=1.0, coat_roughness=0.04),
+        "paint": make_pbr_mat("CarPaint_Main", paint_rgba, metallic=0.86, roughness=0.14, coat_weight=1.0, coat_roughness=0.04),
         "black_gloss": make_pbr_mat("Trim_GlossBlack", (0.018, 0.020, 0.025, 1.0), metallic=0.22, roughness=0.09, coat_weight=0.9),
-        "black_matte": make_pbr_mat("Trim_MattePlastic", (0.042, 0.044, 0.048, 1.0), metallic=0.04, roughness=0.75),
+        "black_matte": make_pbr_mat("Trim_MattePlastic", (0.042, 0.044, 0.048, 1.0), metallic=0.04, roughness=0.76),
         "chrome": make_pbr_mat("Chrome_Polished", (0.94, 0.96, 0.98, 1.0), metallic=0.99, roughness=0.05),
         "satin_metal": make_pbr_mat("Metal_SatinAlloy", (0.76, 0.79, 0.83, 1.0), metallic=0.92, roughness=0.20),
         "dark_alloy": make_pbr_mat("Metal_DarkAlloy", (0.14, 0.16, 0.19, 1.0), metallic=0.88, roughness=0.20),
@@ -69,17 +65,17 @@ def create_common_materials(paint_rgba=(0.06, 0.07, 0.09, 1.0), interior_leather
         "rotor": make_pbr_mat("Brake_Rotor", (0.64, 0.66, 0.70, 1.0), metallic=0.95, roughness=0.28),
         "caliper_red": make_pbr_mat("Brake_CaliperRed", (0.76, 0.05, 0.04, 1.0), metallic=0.48, roughness=0.22, coat_weight=0.9),
         "caliper_silver": make_pbr_mat("Brake_CaliperSilver", (0.62, 0.65, 0.70, 1.0), metallic=0.86, roughness=0.24),
-        "glass_clear": make_pbr_mat("Glass_Windshield", (0.08, 0.14, 0.19, 1.0), metallic=0.06, roughness=0.04, alpha=0.34, transmission=0.76),
+        "glass_clear": make_pbr_mat("Glass_Windshield", (0.08, 0.14, 0.19, 1.0), metallic=0.06, roughness=0.04, alpha=0.32, transmission=0.78),
         "glass_tint": make_pbr_mat("Glass_TintPrivacy", (0.03, 0.05, 0.07, 1.0), metallic=0.08, roughness=0.04, alpha=0.76, transmission=0.24),
         "leather": make_pbr_mat("Interior_Leather", interior_leather, metallic=0.03, roughness=0.55),
         "leather_dark": make_pbr_mat("Interior_DashLeather", (0.05, 0.054, 0.062, 1.0), metallic=0.03, roughness=0.58),
         "wood": make_pbr_mat("Interior_Wood", (0.21, 0.115, 0.06, 1.0), metallic=0.04, roughness=0.26, coat_weight=0.52),
         "carpet": make_pbr_mat("Interior_Carpet", (0.035, 0.038, 0.044, 1.0), metallic=0.0, roughness=0.95),
         "headliner": make_pbr_mat("Interior_Headliner", (0.22, 0.21, 0.20, 1.0), metallic=0.0, roughness=0.88),
-        "screen": make_pbr_mat("Interior_OLED_Screen", (0.04, 0.07, 0.11, 1.0), metallic=0.05, roughness=0.12, emission_color=(0.28, 0.52, 0.85, 1.0), emission_strength=1.1),
-        "headlight": make_pbr_mat("Mat_Headlight", (0.95, 0.98, 1.0, 1.0), metallic=0.1, roughness=0.06, emission_color=(0.95, 0.98, 1.0, 1.0), emission_strength=2.2),
-        "drl": make_pbr_mat("Mat_DRL", (0.98, 0.99, 1.0, 1.0), metallic=0.05, roughness=0.06, emission_color=(1.0, 1.0, 1.0, 1.0), emission_strength=3.0),
-        "taillight": make_pbr_mat("Mat_Taillight", (0.62, 0.02, 0.02, 1.0), metallic=0.08, roughness=0.10, emission_color=(0.96, 0.05, 0.04, 1.0), emission_strength=2.2),
+        "screen": make_pbr_mat("Interior_OLED_Screen", (0.04, 0.08, 0.14, 1.0), metallic=0.05, roughness=0.12, emission_color=(0.30, 0.56, 0.90, 1.0), emission_strength=1.4),
+        "headlight": make_pbr_mat("Mat_Headlight", (0.95, 0.98, 1.0, 1.0), metallic=0.1, roughness=0.06, emission_color=(0.95, 0.98, 1.0, 1.0), emission_strength=2.4),
+        "drl": make_pbr_mat("Mat_DRL", (0.98, 0.99, 1.0, 1.0), metallic=0.05, roughness=0.06, emission_color=(1.0, 1.0, 1.0, 1.0), emission_strength=3.2),
+        "taillight": make_pbr_mat("Mat_Taillight", (0.62, 0.02, 0.02, 1.0), metallic=0.08, roughness=0.10, emission_color=(0.96, 0.05, 0.04, 1.0), emission_strength=2.4),
         "brake": make_pbr_mat("Mat_Brake", (0.72, 0.03, 0.02, 1.0), metallic=0.08, roughness=0.10, emission_color=(1.0, 0.07, 0.04, 1.0), emission_strength=0.45),
         "reverse": make_pbr_mat("Mat_Reverse", (0.88, 0.90, 0.94, 1.0), metallic=0.1, roughness=0.10, emission_color=(1.0, 1.0, 1.0, 1.0), emission_strength=0.0),
         "ind_l": make_pbr_mat("Mat_Ind_L", (0.88, 0.44, 0.02, 1.0), metallic=0.05, roughness=0.12, emission_color=(1.0, 0.56, 0.0, 1.0), emission_strength=0.0),
@@ -114,50 +110,6 @@ def apply_modifiers_now(obj):
             bpy.ops.object.modifier_apply(modifier=mod.name)
         except Exception as e:
             print(f"Modifier apply warning on {obj.name}/{mod.name}: {e}")
-
-
-def carve_wheel_wells(target_obj, wheel_centers, well_radius, well_depth=0.92):
-    """
-    Applies crisp concentric cylindrical Boolean wheel-well cutouts out of body panels
-    BEFORE adding flared wheel-arch lips so tires NEVER intersect body sheet metal!
-    wheel_centers: list of (x_outer_center, y_axle, z_center)
-    """
-    apply_modifiers_now(target_obj)
-    for idx, (cx, cy, cz) in enumerate(wheel_centers):
-        bm_c = bmesh.new()
-        bmesh.ops.create_cone(
-            bm_c,
-            cap_ends=True,
-            segments=32,
-            radius1=well_radius,
-            radius2=well_radius,
-            depth=well_depth,
-            matrix=Matrix.Translation((cx, cy, cz)) @ Matrix.Rotation(math.pi * 0.5, 4, 'Y'),
-        )
-        # Also extend cutter slightly straight down below axle so lower rocker edge opens cleanly
-        bmesh.ops.create_cube(
-            bm_c,
-            size=1.0,
-            matrix=Matrix.Translation((cx, cy, cz - well_radius * 0.65))
-            @ Matrix.Diagonal((well_depth, well_radius * 1.98, well_radius * 1.3, 1.0)),
-        )
-        mesh_c = bpy.data.meshes.new(f"_CutWellMesh_{idx}")
-        bm_c.to_mesh(mesh_c)
-        bm_c.free()
-        cutter = bpy.data.objects.new(f"_CutWell_{idx}", mesh_c)
-        bpy.context.collection.objects.link(cutter)
-
-        bm_mod = target_obj.modifiers.new(f"CutWell_{idx}", 'BOOLEAN')
-        bm_mod.operation = 'DIFFERENCE'
-        bm_mod.solver = 'EXACT'
-        bm_mod.object = cutter
-        apply_modifiers_now(target_obj)
-
-        bpy.data.objects.remove(cutter, do_unlink=True)
-        bpy.data.meshes.remove(mesh_c)
-
-    # Re-apply clean auto-smooth angle split after boolean
-    smooth_shade(target_obj, 42.0)
 
 
 def create_mesh_obj(name, bm, mat, parent=None, location=(0, 0, 0), rotation=(0, 0, 0), sharp_angle=40.0):
@@ -199,12 +151,52 @@ def make_beveled_box(name, size, loc, mat, bevel=0.02, segments=2, rot=(0, 0, 0)
     return create_mesh_obj(name, bm, mat, parent=parent, location=loc, rotation=rot, sharp_angle=44.0)
 
 
+def make_quad_slab(name, p0, p1, p2, p3, thickness_vec, mat, bevel=0.008, parent=None, local_offset=(0, 0, 0)):
+    """
+    Creates a mathematically exact watertight 3D trapezoidal prism (for flush windows,
+    A/B/C/D pillars, and sloped greenhouse panels!) from 4 corner points (p0..p3) + extrusion thickness vector.
+    Zero misalignment or protruding corners EVER!
+    """
+    off = Vector(local_offset)
+    pts = [Vector(p) - off for p in (p0, p1, p2, p3)]
+    tv = Vector(thickness_vec)
+
+    bm = bmesh.new()
+    front = [bm.verts.new(v) for v in pts]
+    back = [bm.verts.new(v + tv) for v in pts]
+    bm.faces.new(front)
+    bm.faces.new(list(reversed(back)))
+    for i in range(4):
+        inext = (i + 1) % 4
+        bm.faces.new((front[i], front[inext], back[inext], back[i]))
+
+    if bevel > 0.0:
+        bmesh.ops.bevel(
+            bm,
+            geom=list(bm.edges),
+            offset=bevel,
+            segments=2,
+            profile=0.5,
+            affect='EDGES',
+            clamp_overlap=True,
+        )
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return create_mesh_obj(name, bm, mat, parent=parent, sharp_angle=46.0)
+
+
+def arch_sill_height(y, axle_y, axle_z, arch_r, base_z):
+    """
+    Returns exact circular wheel-arch cutout bottom Z at longitudinal coordinate y!
+    Provides razor-clean concentric clearance above the tire with ZERO Boolean failure!
+    """
+    dy = abs(y - axle_y)
+    if dy >= arch_r:
+        return base_z
+    z_circle = axle_z + math.sqrt(max(0.0, arch_r * arch_r - dy * dy))
+    return max(base_z, z_circle)
+
+
 def make_lofted_shell(name, rings, mat, closed_caps=True, subsurf_levels=1, parent=None, uv_planar=False, crease_ends=True):
-    """
-    Lofts a smooth automotive Class-A surface across cross-section rings.
-    When `crease_ends=True`, duplicates the first & last rings tightly (1.2cm inset) so Subsurf
-    NEVER shrinks panel ends into rounded pillows — keeping crisp flush shut-lines!
-    """
     work_rings = list(rings)
     if crease_ends and len(work_rings) >= 2 and subsurf_levels > 0:
         def interp_ring(r_a, r_b, t):
@@ -212,8 +204,8 @@ def make_lofted_shell(name, rings, mat, closed_caps=True, subsurf_levels=1, pare
                 (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
                 for a, b in zip(r_a, r_b)
             ]
-        r_start_guard = interp_ring(work_rings[0], work_rings[1], 0.06)
-        r_end_guard = interp_ring(work_rings[-1], work_rings[-2], 0.06)
+        r_start_guard = interp_ring(work_rings[0], work_rings[1], 0.08)
+        r_end_guard = interp_ring(work_rings[-1], work_rings[-2], 0.08)
         work_rings = [work_rings[0], r_start_guard] + work_rings[1:-1] + [r_end_guard, work_rings[-1]]
 
     bm = bmesh.new()
@@ -260,7 +252,7 @@ def make_lofted_shell(name, rings, mat, closed_caps=True, subsurf_levels=1, pare
                 v = (loop.vert.co.z - min_z) / dz
                 loop[uv_layer].uv = (u, v)
 
-    obj = create_mesh_obj(name, bm, mat, parent=parent, sharp_angle=46.0)
+    obj = create_mesh_obj(name, bm, mat, parent=parent, sharp_angle=48.0)
     if subsurf_levels > 0:
         sub = obj.modifiers.new("Subsurf", 'SUBSURF')
         sub.levels = subsurf_levels
@@ -274,12 +266,11 @@ def make_lofted_shell(name, rings, mat, closed_caps=True, subsurf_levels=1, pare
 
 
 def make_wheel_arch_flare(name, side, ay, az, r_in, r_out, x_in, x_out, mat, parent, flat_top=0.96):
-    """Creates a clean closed beveled wheel-arch eyebrow flare framing the Boolean-cut wheel well."""
     bm = bmesh.new()
-    segs = 18
+    segs = 20
     rings = []
     for k in range(segs + 1):
-        ang = math.radians(-8 + (k / segs) * 196)
+        ang = math.radians(-6 + (k / segs) * 192)
         ca, sa = math.cos(ang), math.sin(ang)
         cy_in = ay + ca * r_in
         cz_in = az + sa * r_in * flat_top
@@ -288,8 +279,8 @@ def make_wheel_arch_flare(name, side, ay, az, r_in, r_out, x_in, x_out, mat, par
         rings.append([
             bm.verts.new(Vector((side * x_in, cy_in, cz_in))),
             bm.verts.new(Vector((side * x_out, cy_in, cz_in))),
-            bm.verts.new(Vector((side * (x_out - 0.015), cy_out, cz_out))),
-            bm.verts.new(Vector((side * (x_in - 0.01), cy_out, cz_out))),
+            bm.verts.new(Vector((side * (x_out - 0.016), cy_out, cz_out))),
+            bm.verts.new(Vector((side * (x_in - 0.012), cy_out, cz_out))),
         ])
     for k in range(segs):
         r0, r1 = rings[k], rings[k + 1]
@@ -323,7 +314,6 @@ def build_luxury_wheel_and_brakes(
     half_w = width * 0.5
     sign = -1.0 if is_left else 1.0
 
-    # 1. Sculpted Tire Profile with deep shoulder & tread grooves
     tire_profile = [
         (-half_w * 0.86, rim_r * 0.96),
         (-half_w * 0.98, rim_r + (radius - rim_r) * 0.28),
@@ -357,7 +347,6 @@ def build_luxury_wheel_and_brakes(
     bmesh.ops.recalc_face_normals(bm_tire, faces=bm_tire.faces)
     create_mesh_obj(f"Tire_{prefix}", bm_tire, mats["rubber"], parent=wheel_root, sharp_angle=65.0)
 
-    # 2. Deep Alloy Rim Barrel & Bright Machined Lip
     bm_rim = bmesh.new()
     rim_profile = [
         (-half_w * 0.85, rim_r * 0.98),
@@ -380,7 +369,6 @@ def build_luxury_wheel_and_brakes(
     bmesh.ops.recalc_face_normals(bm_rim, faces=bm_rim.faces)
     create_mesh_obj(f"RimBarrel_{prefix}", bm_rim, mats["dark_alloy"], parent=wheel_root, sharp_angle=45.0)
 
-    # 3. Sculpted Machined Alloy Spokes + Center Hub + 6 Chrome Lug Nuts
     bm_spokes = bmesh.new()
     hub_r = rim_r * 0.27
     outer_r = rim_r * 0.95
@@ -423,7 +411,6 @@ def build_luxury_wheel_and_brakes(
         depth=0.055,
         matrix=cap_mat,
     )
-    # 6 sculpted lug nuts around hub
     for ln in range(6):
         la = (ln / 6) * math.tau
         l_mat = Matrix.Translation((sign * half_w * 0.80, math.cos(la) * hub_r * 0.62, math.sin(la) * hub_r * 0.62)) @ Matrix.Rotation(math.pi * 0.5, 4, 'Y')
@@ -432,7 +419,6 @@ def build_luxury_wheel_and_brakes(
     bmesh.ops.recalc_face_normals(bm_spokes, faces=bm_spokes.faces)
     create_mesh_obj(f"Spokes_{prefix}", bm_spokes, mats["satin_metal"], parent=wheel_root, sharp_angle=35.0)
 
-    # 4. Vented Brake Rotor
     bm_rot = bmesh.new()
     rot_m = Matrix.Translation((-sign * 0.02, 0, 0)) @ Matrix.Rotation(math.pi * 0.5, 4, 'Y')
     bmesh.ops.create_cone(
@@ -447,7 +433,6 @@ def build_luxury_wheel_and_brakes(
     )
     create_mesh_obj(f"Rotor_{prefix}", bm_rot, mats["rotor"], parent=wheel_root)
 
-    # 5. Brake Caliper & Knuckle (Hub_FL/FR/RL/RR)
     hub_root = bpy.data.objects.new(f"Hub_{prefix}", None)
     bpy.context.collection.objects.link(hub_root)
     hub_root.location = pos_bl
@@ -463,7 +448,6 @@ def build_luxury_wheel_and_brakes(
         parent=hub_root,
     )
 
-    # 6. Visible Forged Suspension Control Arm & Strut (SuspArm_FL/FR/RL/RR)
     arm_root = bpy.data.objects.new(f"SuspArm_{prefix}", None)
     bpy.context.collection.objects.link(arm_root)
     arm_root.location = (pos_bl[0] - sign * 0.42, pos_bl[1], pos_bl[2] + 0.02)
@@ -532,17 +516,17 @@ def build_luxury_seat(name, loc, leather_mat, trim_mat, parent, scale_x=1.0):
     return seat_root
 
 
-def build_steering_wheel(loc, leather_mat, metal_mat, badge_mat, parent, radius=0.188):
+def build_steering_wheel(loc, leather_mat, metal_mat, badge_mat, parent, radius=0.185):
     sw_root = bpy.data.objects.new("SteeringWheel", None)
     bpy.context.collection.objects.link(sw_root)
     sw_root.location = loc
-    sw_root.rotation_euler = (math.radians(68), 0, 0)
+    sw_root.rotation_euler = (math.radians(70), 0, 0)
     sw_root.parent = parent
 
     bm = bmesh.new()
     major_segs = 32
     minor_segs = 10
-    tube_r = 0.019
+    tube_r = 0.0185
     rings = []
     for i in range(major_segs):
         a = (i / major_segs) * math.tau
@@ -563,11 +547,11 @@ def build_steering_wheel(loc, leather_mat, metal_mat, badge_mat, parent, radius=
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     create_mesh_obj("SW_Rim", bm, leather_mat, parent=sw_root, sharp_angle=60.0)
 
-    make_beveled_box("SW_Hub", (0.115, 0.105, 0.055), (0, -0.005, 0.01), leather_mat, bevel=0.022, parent=sw_root)
-    make_beveled_box("SW_Emblem", (0.036, 0.024, 0.014), (0, -0.005, 0.04), badge_mat, bevel=0.004, parent=sw_root)
-    make_beveled_box("SW_SpokeL", (0.11, 0.032, 0.022), (-0.105, -0.005, 0.005), metal_mat, bevel=0.006, parent=sw_root)
-    make_beveled_box("SW_SpokeR", (0.11, 0.032, 0.022), (0.105, -0.005, 0.005), metal_mat, bevel=0.006, parent=sw_root)
-    make_beveled_box("SW_SpokeB", (0.044, 0.115, 0.022), (0, -0.105, 0.005), metal_mat, bevel=0.006, parent=sw_root)
+    make_beveled_box("SW_Hub", (0.112, 0.102, 0.052), (0, -0.005, 0.01), leather_mat, bevel=0.022, parent=sw_root)
+    make_beveled_box("SW_Emblem", (0.036, 0.024, 0.014), (0, -0.005, 0.038), badge_mat, bevel=0.004, parent=sw_root)
+    make_beveled_box("SW_SpokeL", (0.108, 0.030, 0.020), (-0.102, -0.005, 0.005), metal_mat, bevel=0.006, parent=sw_root)
+    make_beveled_box("SW_SpokeR", (0.108, 0.030, 0.020), (0.102, -0.005, 0.005), metal_mat, bevel=0.006, parent=sw_root)
+    make_beveled_box("SW_SpokeB", (0.042, 0.110, 0.020), (0, -0.102, 0.005), metal_mat, bevel=0.006, parent=sw_root)
     return sw_root
 
 
@@ -665,8 +649,7 @@ def apply_all_modifiers_and_export(root_obj, out_glb_lod0, out_glb_lod1=None):
         )
 
 
-def render_studio_turntable(out_png_path, cam_loc=(4.9, 5.7, 2.1), target=(0, 0, 1.02), cockpit_eye=(-0.46, 0.14, 1.46)):
-    """Renders Front 3/4, Rear 3/4, and Driver Cockpit interior views on Colab GPU Cycles."""
+def render_studio_turntable(out_png_path, cam_loc=(4.9, 5.7, 2.08), target=(0, 0, 1.02), cockpit_eye=(-0.46, -0.05, 1.46)):
     scene = bpy.context.scene
     scene.render.engine = 'CYCLES'
     try:
@@ -735,11 +718,11 @@ def render_studio_turntable(out_png_path, cam_loc=(4.9, 5.7, 2.1), target=(0, 0,
     scene.render.filepath = rear_path
     bpy.ops.render.render(write_still=True)
 
-    # 3. Cockpit Interior Driver POV!
+    # 3. Cockpit Driver POV
     cockpit_path = out_png_path.replace(".png", "_cockpit.png")
-    cdata.lens = 24
+    cdata.lens = 22
     cobj.location = cockpit_eye
-    look_pt = (cockpit_eye[0] + 0.12, cockpit_eye[1] + 2.2, cockpit_eye[2] - 0.34)
+    look_pt = (cockpit_eye[0] + 0.18, cockpit_eye[1] + 2.2, cockpit_eye[2] - 0.36)
     cobj.rotation_euler = (Vector(look_pt) - Vector(cockpit_eye)).to_track_quat('-Z', 'Y').to_euler()
     scene.render.filepath = cockpit_path
     bpy.ops.render.render(write_still=True)
