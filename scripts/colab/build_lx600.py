@@ -371,30 +371,29 @@ def build_lx600():
             bevel=0.003,
             parent=root,
         )
-        # Quarter window with crisp upward rear edge matching D-pillar & iconic bright chrome '<' boomerang trim!
+        # Quarter window built cleanly as a single crisp 4-corner quad matching chrome '<' kink!
         q_y_rear_bot = yD_bot + 0.62
         q_y_rear_mid = yD_bot + 0.36
         q_z_mid = zb + 0.38
         q_x_mid = xb + (xr - xb) * ((q_z_mid - zb) / (zr - zb))
         make_quad_slab(
             f"Window_Quarter_{side}",
-            (side * (xb - 0.02), yC - 0.04, zb),
-            (side * (xb - 0.02), q_y_rear_bot, zb + 0.02),
-            (side * (q_x_mid - 0.015), q_y_rear_mid, q_z_mid),
-            (side * (xr - 0.01), yC - 0.04, zr - 0.035),
-            (-side * 0.018, 0, 0),
+            (side * (xb - 0.022), yC - 0.04, zb + 0.01),
+            (side * (xb - 0.022), q_y_rear_bot, zb + 0.01),
+            (side * (q_x_mid - 0.018), q_y_rear_mid, q_z_mid),
+            (side * (xr - 0.015), yC - 0.04, zr - 0.03),
+            (-side * 0.016, 0, 0),
             mats["glass_tint"],
-            bevel=0.003,
+            bevel=0.002,
             parent=root,
         )
-        # Upper triangle of quarter glass above diamond apex
         make_quad_slab(
-            f"Window_QuarterTop_{side}",
-            (side * (xr - 0.01), yC - 0.04, zr - 0.035),
-            (side * (q_x_mid - 0.015), q_y_rear_mid, q_z_mid),
-            (side * (xr - 0.01), yD_top + 0.44, zr - 0.035),
-            (side * (xr - 0.01), yC - 0.04, zr - 0.035),
-            (-side * 0.018, 0, 0),
+            f"Window_QuarterUpper_{side}",
+            (side * (xr - 0.015), yC - 0.04, zr - 0.03),
+            (side * (q_x_mid - 0.018), q_y_rear_mid, q_z_mid),
+            (side * (xr - 0.015), yD_top + 0.42, zr - 0.03),
+            (side * (xr - 0.015), (yC + yD_top + 0.42) * 0.5, zr - 0.03),
+            (-side * 0.016, 0, 0),
             mats["glass_tint"],
             bevel=0.002,
             parent=root,
@@ -462,7 +461,10 @@ def build_lx600():
     #    7 Horizontal Floating Silver/Chrome Spindle Bars + Circular L Emblem +
     #    Deep Louvered Corner Air Intakes + Chrome Lower Fog Hockey-Sticks + Silver Chin
     # =========================================================================
-    make_beveled_box("PaintBody_FrontBumper", (1.84, 0.24, 0.32), (0, 2.43, 0.47), mats["paint"], bevel=0.045, parent=root)
+    # Smooth wrap-around front bumper cheeks flush with front fenders (Photo 2!)
+    make_beveled_box("PaintBody_FrontBumper", (1.88, 0.28, 0.34), (0, 2.40, 0.48), mats["paint"], bevel=0.055, parent=root)
+    for side in (-1, 1):
+        make_beveled_box(f"PaintBody_FrontCheek_{side}", (0.34, 0.26, 0.62), (side * 0.77, 2.38, 0.74), mats["paint"], bevel=0.05, rot=(0, 0, side * math.radians(14)), parent=root)
     make_beveled_box("Lexus_SpindleBack", (1.22, 0.10, 0.80), (0, 2.475, 0.76), mats["black_gloss"], bevel=0.02, parent=root)
 
     # EXACT 7 FLOATING HORIZONTAL SATIN-CHROME BARS (3 upper pinched + 4 flaring lower, Photos 1 & 5!)
