@@ -102,8 +102,24 @@ export class PhysicsManager {
   ): RAPIER.Collider {
     const desc = RAPIER.ColliderDesc.cylinder(halfHeight, radius)
       .setTranslation(cx, cy, cz)
-      .setFriction(0.5)
-      .setRestitution(0.15);
+      .setFriction(0.65)
+      .setRestitution(0.18);
+    const collider = this.world.createCollider(desc);
+    this.trackCollider(groupKey, collider);
+    return collider;
+  }
+
+  addStaticSphere(
+    groupKey: string,
+    cx: number,
+    cy: number,
+    cz: number,
+    radius: number
+  ): RAPIER.Collider {
+    const desc = RAPIER.ColliderDesc.ball(radius)
+      .setTranslation(cx, cy, cz)
+      .setFriction(0.75)
+      .setRestitution(0.14);
     const collider = this.world.createCollider(desc);
     this.trackCollider(groupKey, collider);
     return collider;

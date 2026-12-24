@@ -225,10 +225,17 @@ export class CameraManager {
       target.position.z + offsetZ
     );
 
-    // Terrain clearance check
-    const groundY = getTerrainHeight(this._desiredPos.x, this._desiredPos.z);
-    if (this._desiredPos.y < groundY + 0.85) {
-      this._desiredPos.y = groundY + 0.85;
+    // Multi-point terrain clearance along the chase boom (prevents hillside crest occlusion!)
+    let minCamY = getTerrainHeight(this._desiredPos.x, this._desiredPos.z) + 1.25;
+    for (let s = 1; s <= 4; s++) {
+      const frac = s * 0.2;
+      const sx = THREE.MathUtils.lerp(this._desiredLook.x, this._desiredPos.x, frac);
+      const sz = THREE.MathUtils.lerp(this._desiredLook.z, this._desiredPos.z, frac);
+      const sh = getTerrainHeight(sx, sz) + 1.05;
+      if (sh > minCamY) minCamY = sh;
+    }
+    if (this._desiredPos.y < minCamY) {
+      this._desiredPos.y = minCamY;
     }
 
     // Physics raycast occlusion prevention (buildings, bridges, tunnel ceiling, cliffs)
@@ -248,7 +255,7 @@ export class CameraManager {
         target.physicsBody
       );
       if (hit && this._rayHit.toi < rayDist - 0.35) {
-        const safeDist = Math.max(1.8, this._rayHit.toi - 0.45);
+        const safeDist = Math.max(2.0, this._rayHit.toi - 0.45);
         this._desiredPos.copy(this._desiredLook).addScaledVector(this._rayDir, safeDist);
       }
     }
@@ -257,6 +264,12 @@ export class CameraManager {
     const lookLerp = Math.min(1, dt * 13.0);
     this.currentPos.lerp(this._desiredPos, posLerp);
     this.currentLook.lerp(this._desiredLook, lookLerp);
+
+    // Hard post-lerp ground guard so smooth damping NEVER dips inside a green terrain triangle!
+    const finalGround = getTerrainHeight(this.currentPos.x, this.currentPos.z);
+    if (this.currentPos.y < finalGround + 1.15) {
+      this.currentPos.y = finalGround + 1.15;
+    }
 
     this.camera.position.copy(this.currentPos);
     this.camera.lookAt(this.currentLook);

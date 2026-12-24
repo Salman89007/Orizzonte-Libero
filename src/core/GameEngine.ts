@@ -6,6 +6,7 @@ import { WeatherType, eventBus } from './EventBus';
 import { RenderPipeline } from '../rendering/RenderPipeline';
 import { MaterialLibrary } from '../rendering/MaterialLibrary';
 import { SkyAndWeather } from '../rendering/SkyAndWeather';
+import { DustEffects } from '../rendering/DustEffects';
 import { PhysicsManager } from '../physics/PhysicsManager';
 import { WorldManager } from '../world/WorldManager';
 import { VehicleController } from '../vehicles/VehicleController';
@@ -30,6 +31,7 @@ export class GameEngine {
   private assets!: AssetManager;
   private materials!: MaterialLibrary;
   private sky!: SkyAndWeather;
+  private dust!: DustEffects;
   private physics!: PhysicsManager;
   private world!: WorldManager;
   private vehicle!: VehicleController;
@@ -76,6 +78,7 @@ export class GameEngine {
     this.world = new WorldManager(this.pipeline.scene, this.materials, this.physics, this.assets);
     this.world.chunks.setStreamingConfig(profile.chunkRadius, profile.vegetationScale);
     this.world.setNightMode(this.sky.isDark());
+    this.dust = new DustEffects(this.pipeline.scene);
 
     this.audio = new AudioManager();
     this.audio.applySettings(settings);
@@ -162,6 +165,9 @@ export class GameEngine {
       onToggleHeadlights: () => this.input.triggerAction('toggleHeadlights'),
       onToggleDoors: () => this.input.triggerAction('toggleDoors'),
       onToggleMirrors: () => this.input.triggerAction('toggleMirrors'),
+      onToggleLift: () => this.input.triggerAction('toggleLift'),
+      onToggleDiffLock: () => this.input.triggerAction('toggleDiffLock'),
+      onRestartTrail: () => this.world.trail.restart(),
       onSettingsChanged: (patch) => {
         const updated = this.save.update(patch);
         this.applySettings(updated);
@@ -309,8 +315,16 @@ export class GameEngine {
       }
     }
 
-    // 4. Stream open-world chunks around vehicle
+    // 4. Stream open-world chunks, off-road dust FX & summit trail checkpoint gates
     this.world.update(this.vehicle.physics.position);
+    this.world.trail.update(dt, this.vehicle.physics.position, isPlaying);
+    this.dust.update(
+      dt,
+      this.vehicle.physics.wheels,
+      this.vehicle.physics.linearVelocity,
+      this.vehicle.physics.speedKmh,
+      this.vehicle.physics.position.y
+    );
     this.perf.activeChunks = this.world.chunks.getActiveChunkCount();
 
     // 5. Update Camera
@@ -323,9 +337,20 @@ export class GameEngine {
       (x, z) => this.world.terrain.getHeight(x, z)
     );
 
-    // 6. Update Sky, Sun shadow frustum, Weather & animated Lake water
+    // 6. Update Sky, Sun shadow frustum, Weather & custom GLSL Fresnel Lake water
     this.sky.update(dt, this.vehicle.physics.position);
-    this.materials.updateWater(this.elapsedSec);
+    this.materials.updateWater(
+      this.elapsedSec,
+      this.sky.sunDirection,
+      this.sky.sunLight.color,
+      this.sky.fog.color,
+      this.sky.fog.density
+    );
+    // Wet-road specular reflections during rain (just like Strada Passo!)
+    this.materials.road.asphalt.roughness = settings.weather === 'rain' ? 0.34 : 0.72;
+    this.materials.road.asphalt.envMapIntensity = settings.weather === 'rain' ? 1.45 : 0.78;
+    // Animate gentle Alpine breeze through instanced grass tufts
+    this.world.props.updateWind(this.elapsedSec);
 
     // Optional Ultra live environment probe reflection
     const liveProbe = this.pipeline.updateReflectionProbe(
@@ -345,7 +370,7 @@ export class GameEngine {
     this.perf.recordFrame(rawDtMs, physMs, renderMs, this.pipeline.renderer, (newDpr) => {
       this.pipeline.setPixelRatio(newDpr);
     });
-    this.ui.update(dt, this.vehicle.telemetry, this.perf.snapshot);
+    this.ui.update(dt, this.vehicle.telemetry, this.perf.snapshot, this.world.trail.status);
   };
 
   dispose(): void {
@@ -355,6 +380,7 @@ export class GameEngine {
     this.input?.dispose();
     this.audio?.dispose();
     this.vehicle?.dispose();
+    this.dust?.dispose();
     this.world?.dispose();
     this.sky?.dispose();
     this.materials?.dispose();

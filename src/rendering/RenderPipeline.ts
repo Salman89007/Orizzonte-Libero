@@ -33,11 +33,13 @@ export class RenderPipeline {
 
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.toneMappingExposure = 0.94;
     this.renderer.shadowMap.enabled = initialProfile.shadowsEnabled;
     this.renderer.shadowMap.type = initialProfile.shadowSoft
       ? THREE.PCFSoftShadowMap
       : THREE.PCFShadowMap;
+    // Accumulate real draw calls & triangles across EffectComposer passes instead of resetting on OutputPass!
+    this.renderer.info.autoReset = false;
 
     this.scene = new THREE.Scene();
 
@@ -58,9 +60,9 @@ export class RenderPipeline {
     this.renderPass = new RenderPass(this.scene, this.camera);
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(width, height),
-      0.24, // subtle strength — never washes out daylight
-      0.42,
-      1.18 // high threshold so only emissive lights & hot sun reflections bloom
+      0.16, // subtle filmic glow — never turns headlights or sky into white blobs
+      0.38,
+      1.48 // high threshold so only bright sun glints & night LEDs bloom
     );
     this.outputPass = new OutputPass();
 
@@ -130,6 +132,7 @@ export class RenderPipeline {
   }
 
   render(): void {
+    this.renderer.info.reset();
     if (this.bloomEnabled) {
       this.composer.render();
     } else {

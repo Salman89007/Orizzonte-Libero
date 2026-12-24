@@ -40,6 +40,8 @@ export interface VehicleTelemetry {
   absActive: boolean;
   doorsOpen: boolean;
   mirrorsFolded: boolean;
+  offroadLift: boolean;
+  diffLock: boolean;
   groundedWheels: number;
   positionX: number;
   positionY: number;

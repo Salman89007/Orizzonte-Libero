@@ -76,6 +76,9 @@ export class VehiclePhysics {
   public lastCollisionImpulse = 0;
   public currentSurface: SurfaceType = 'asphalt';
   public fuelLiters: number;
+  public offroadLift = false; // H: raises AHC / Air Ride suspension +12cm for deep off-road rock crawling!
+  public diffLock = false;    // G: locks 50/50 4WD low-range torque + boosts mud/gravel/grass grip!
+  private currentLiftOffset = 0;
 
   public readonly position = new THREE.Vector3();
   public readonly quaternion = new THREE.Quaternion();
@@ -359,9 +362,14 @@ export class VehiclePhysics {
     this.absActive = wantsAbs && this.groundedWheels >= 2;
     const absFactor = this.absActive ? 0.80 + 0.20 * Math.sin(this.absPhase) : 1.0;
 
+    // Smoothly actuate AHC / Air Ride height lift (+0.12m in off-road mode!)
+    const targetLift = this.offroadLift ? 0.12 : 0.0;
+    this.currentLiftOffset = THREE.MathUtils.lerp(this.currentLiftOffset, targetLift, Math.min(1, dt * 3.5));
+    const effectiveRestLength = this.spec.suspension.restLength + this.currentLiftOffset;
+
     // 3. Per-wheel raycasts & critically-damped suspension
     const susp = this.spec.suspension;
-    const maxRayLength = susp.restLength + this.spec.wheelRadius + 0.12;
+    const maxRayLength = effectiveRestLength + this.spec.wheelRadius + 0.12;
     const maxSuspForcePerWheel = this.spec.massKg * 9.81 * 0.85; // Hard physical cap prevents any impulse spike!
     let grounded = 0;
     let skidSum = 0;
@@ -417,17 +425,17 @@ export class VehiclePhysics {
         }
       }
 
-      if (effectiveHit && hitToi <= susp.restLength + this.spec.wheelRadius) {
+      if (effectiveHit && hitToi <= effectiveRestLength + this.spec.wheelRadius) {
         w.grounded = true;
         grounded++;
         const rawSuspLen = hitToi - this.spec.wheelRadius;
         const clampedLen = THREE.MathUtils.clamp(
           rawSuspLen,
-          susp.restLength - susp.maxTravel,
-          susp.restLength
+          effectiveRestLength - susp.maxTravel,
+          effectiveRestLength
         );
         w.suspensionLength = clampedLen;
-        w.compression = susp.restLength - clampedLen;
+        w.compression = effectiveRestLength - clampedLen;
         w.worldContact.set(this._rayHit.pointX, contactY, this._rayHit.pointZ);
 
         // Zero velocity derivative on touchdown frame so landing never spikes!
@@ -502,14 +510,17 @@ export class VehiclePhysics {
       const vLong = this._contactVel.dot(this._wheelForward);
       const vLat = this._contactVel.dot(this._wheelRight);
 
-      const surfaceMu = SURFACE_GRIP[w.surface];
+      const baseMu = SURFACE_GRIP[w.surface];
+      const surfaceMu = this.diffLock && w.surface !== 'asphalt' ? Math.min(0.96, baseMu + 0.22) : baseMu;
       const rollMult = SURFACE_ROLLING[w.surface];
 
-      // Longitudinal drive, braking & rolling resistance
-      const axleSplit = w.isFront
-        ? this.spec.powertrain.frontTorqueSplit * 0.5
-        : (1 - this.spec.powertrain.frontTorqueSplit) * 0.5;
-      let fLong = totalDriveForce * axleSplit;
+      // Longitudinal drive, braking & rolling resistance (50/50 locked 4WD with low-range torque boost when diffLock is active!)
+      const axleSplit = this.diffLock
+        ? 0.25
+        : w.isFront
+          ? this.spec.powertrain.frontTorqueSplit * 0.5
+          : (1 - this.spec.powertrain.frontTorqueSplit) * 0.5;
+      let fLong = totalDriveForce * axleSplit * (this.diffLock ? 1.28 : 1.0);
 
       if (effectiveThrottle < 0.03 && Math.abs(vLong) > 0.25) {
         fLong -= Math.sign(vLong) * 280;
@@ -592,13 +603,13 @@ export class VehiclePhysics {
         true
       );
 
-      // Horizontal tire traction force applied near roll center (gives natural subtle squat/dive/roll)
+      // Horizontal tire traction force applied near chassis CoM (natural 4-6 deg body roll, ZERO embankment flip!)
       this._forceVec
         .set(0, 0, 0)
         .addScaledVector(this._wheelForward, fLong)
         .addScaledVector(this._wheelRight, fLat);
       this._forcePoint
-        .set(mount.anchor[0], this.spec.chassisColliderOffsetY - 0.18, mount.anchor[2])
+        .set(mount.anchor[0], this.spec.chassisColliderOffsetY - 0.12, mount.anchor[2])
         .applyQuaternion(this.quaternion)
         .add(this.position);
 
@@ -631,13 +642,15 @@ export class VehiclePhysics {
       );
     }
 
-    // 7. Gentle roll/pitch stabilizer + active roll prevention on high-speed hard turns
-    if (grounded >= 2) {
+    // 7. Active Roll Stability Control (RSC / KDSS) — mathematically verified signs via dR/dt = F x R = -U, dF/dt = R x F = +U!
+    if (grounded >= 1 && this._upDir.y > 0.35) {
       const rollSin = this._rightDir.y;
       const pitchSin = this._forwardDir.y;
-      const stabRoll = -rollSin * this.spec.massKg * 9.0;
-      const stabPitch = pitchSin * this.spec.massKg * 5.0;
-      // Apply stabilizer in chassis local forward/right axes converted to world torque
+      const rollRate = this.angularVelocity.dot(this._forwardDir);
+      const pitchRate = this.angularVelocity.dot(this._rightDir);
+      // Correct signs: +rollSin restores R.y -> 0; -pitchSin restores F.y -> 0; -rate damps oscillation!
+      const stabRoll = rollSin * this.spec.massKg * 18.0 - rollRate * this.spec.massKg * 5.2;
+      const stabPitch = -pitchSin * this.spec.massKg * 7.5 - pitchRate * this.spec.massKg * 3.6;
       this._forceVec
         .set(0, 0, 0)
         .addScaledVector(this._forwardDir, stabRoll)

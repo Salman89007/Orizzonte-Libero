@@ -1,17 +1,17 @@
-import { RoadNetwork } from '../world/RoadNetwork';
+import { RoadNetwork, TrailCheckpoint } from '../world/RoadNetwork';
 import { TerrainSystem } from '../world/TerrainSystem';
 
 /**
- * Pre-bakes a crisp high-DPI top-down map of Orizzonte Libero (lake, elevation contours,
- * entire connected road network, bridge, tunnel & fuel stations) onto an offscreen canvas
- * and renders a smooth player-centered rotating HUD minimap at 0.1ms/frame.
+ * High-DPI rotating radar minimap pre-baked from the Alpine wilderness terrain,
+ * showing paved perimeter loop, earthy dirt off-road trails, fuel outposts,
+ * and the active Summit Trail checkpoint marker.
  */
 export class MinimapRenderer {
   private displayCanvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private mapCanvas: HTMLCanvasElement;
   private readonly mapSize = 512;
-  private readonly worldSpan = 3200; // -1600 .. +1600 covers the whole driveable world
+  private readonly worldSpan = 3200;
 
   constructor(canvas: HTMLCanvasElement, roads: RoadNetwork, terrain: TerrainSystem) {
     this.displayCanvas = canvas;
@@ -32,7 +32,6 @@ export class MinimapRenderer {
     const ctx = this.mapCanvas.getContext('2d')!;
     const size = this.mapSize;
 
-    // 1. Sample terrain height/water into subtle satellite-style map background
     const step = 4;
     for (let py = 0; py < size; py += step) {
       const wz = (py / size - 0.5) * this.worldSpan;
@@ -42,21 +41,22 @@ export class MinimapRenderer {
         if (s.biome === 'lake') {
           ctx.fillStyle = '#18374d';
         } else if (s.biome === 'snow_peak') {
-          ctx.fillStyle = '#4e5964';
+          ctx.fillStyle = '#53606c';
         } else if (s.biome === 'alpine') {
-          ctx.fillStyle = '#333d3a';
-        } else if (s.biome === 'urban') {
-          ctx.fillStyle = '#2d3138';
-        } else if (s.biome === 'residential') {
-          ctx.fillStyle = '#29352e';
+          ctx.fillStyle = '#313c37';
+        } else if (s.biome === 'rock_ridge') {
+          ctx.fillStyle = '#3c3b36';
+        } else if (s.biome === 'meadow') {
+          ctx.fillStyle = '#293524';
+        } else if (s.biome === 'shore') {
+          ctx.fillStyle = '#3c382c';
         } else {
-          ctx.fillStyle = '#212d26';
+          ctx.fillStyle = '#1e2c21';
         }
         ctx.fillRect(px, py, step, step);
       }
     }
 
-    // 2. Draw connected road network splines
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     for (const def of roads.roads) {
@@ -71,18 +71,17 @@ export class MinimapRenderer {
       }
       if (def.closed) ctx.closePath();
 
-      ctx.strokeStyle = def.kind === 'highway' ? '#d4dae2' : def.kind === 'mountain' ? '#c2b49a' : '#9aa6b5';
-      ctx.lineWidth = def.kind === 'highway' ? 4.2 : 2.8;
+      ctx.strokeStyle = def.kind === 'highway' ? '#d4dae2' : '#c79e69';
+      ctx.lineWidth = def.kind === 'highway' ? 4.0 : 2.8;
       ctx.stroke();
     }
 
-    // 3. Draw Fuel Stations & Key Landmarks
     for (const lm of roads.landmarks) {
       const [mx, my] = this.worldToMap(lm.x, lm.z);
       if (lm.kind === 'fuel') {
         ctx.fillStyle = '#f5a623';
         ctx.beginPath();
-        ctx.arc(mx, my, 4.5, 0, Math.PI * 2);
+        ctx.arc(mx, my, 4.4, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 1.2;
@@ -96,7 +95,12 @@ export class MinimapRenderer {
     }
   }
 
-  render(playerX: number, playerZ: number, headingRad: number): void {
+  render(
+    playerX: number,
+    playerZ: number,
+    headingRad: number,
+    activeCheckpoint?: TrailCheckpoint | null
+  ): void {
     const ctx = this.ctx;
     const w = this.displayCanvas.width;
     const h = this.displayCanvas.height;
@@ -104,8 +108,6 @@ export class MinimapRenderer {
 
     ctx.clearRect(0, 0, w, h);
     ctx.save();
-
-    // Circular radar mask
     ctx.beginPath();
     ctx.arc(r, r, r - 2, 0, Math.PI * 2);
     ctx.clip();
@@ -113,7 +115,6 @@ export class MinimapRenderer {
     ctx.fillStyle = '#151c22';
     ctx.fillRect(0, 0, w, h);
 
-    // Zoomed rotating view centered on player
     const [mx, my] = this.worldToMap(playerX, playerZ);
     const zoom = 2.05;
 
@@ -121,9 +122,20 @@ export class MinimapRenderer {
     ctx.rotate(-headingRad);
     ctx.scale(zoom, zoom);
     ctx.drawImage(this.mapCanvas, -mx, -my);
+
+    // Highlight active off-road Summit Trail checkpoint gate!
+    if (activeCheckpoint) {
+      const [cx, cy] = this.worldToMap(activeCheckpoint.x, activeCheckpoint.z);
+      ctx.fillStyle = '#ffbe3d';
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
     ctx.restore();
 
-    // Player SUV directional chevron at center
     ctx.save();
     ctx.translate(r, r);
     ctx.fillStyle = '#ffffff';
@@ -138,7 +150,6 @@ export class MinimapRenderer {
     ctx.fill();
     ctx.restore();
 
-    // North indicator on rim
     const northAngle = -headingRad - Math.PI * 0.5;
     const nx = r + Math.cos(northAngle) * (r - 12);
     const ny = r + Math.sin(northAngle) * (r - 12);

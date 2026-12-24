@@ -19,6 +19,8 @@ export interface InputState {
   toggleHazards: boolean;
   toggleDoors: boolean;
   toggleMirrors: boolean;
+  toggleLift: boolean;
+  toggleDiffLock: boolean;
   resetVehicle: boolean;
   togglePause: boolean;
   cycleWeather: boolean;
@@ -57,6 +59,8 @@ export class InputManager {
     toggleHazards: false,
     toggleDoors: false,
     toggleMirrors: false,
+    toggleLift: false,
+    toggleDiffLock: false,
     resetVehicle: false,
     togglePause: false,
     cycleWeather: false,
@@ -122,6 +126,12 @@ export class InputManager {
           break;
         case 'KeyM':
           this.queuedActions.add('toggleMirrors');
+          break;
+        case 'KeyH':
+          this.queuedActions.add('toggleLift');
+          break;
+        case 'KeyG':
+          this.queuedActions.add('toggleDiffLock');
           break;
         case 'KeyR':
           this.queuedActions.add('resetVehicle');
@@ -189,6 +199,8 @@ export class InputManager {
     s.toggleHazards = this.queuedActions.has('toggleHazards');
     s.toggleDoors = this.queuedActions.has('toggleDoors');
     s.toggleMirrors = this.queuedActions.has('toggleMirrors');
+    s.toggleLift = this.queuedActions.has('toggleLift');
+    s.toggleDiffLock = this.queuedActions.has('toggleDiffLock');
     s.resetVehicle = this.queuedActions.has('resetVehicle');
     s.togglePause = this.queuedActions.has('togglePause');
     s.cycleWeather = this.queuedActions.has('cycleWeather');

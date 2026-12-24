@@ -1,6 +1,6 @@
 import { GameSettings, GraphicsPreset, WeatherType, eventBus } from './EventBus';
 
-const STORAGE_KEY = 'orizzonte_libero_settings_v2';
+const STORAGE_KEY = 'orizzonte_libero_settings_v3';
 
 export const DEFAULT_SETTINGS: GameSettings = {
   graphicsPreset: 'high',
@@ -13,10 +13,10 @@ export const DEFAULT_SETTINGS: GameSettings = {
   ambientVolume: 0.55,
   units: 'kmh',
   cameraDistance: 7.4,
-  cameraHeight: 2.65,
+  cameraHeight: 2.55,
   steeringSensitivity: 1.0,
-  weather: 'clear',
-  timeOfDay: 15.2, // Late afternoon sunlit Alpine golden-clear sky
+  weather: 'golden',
+  timeOfDay: 17.35, // Dramatic low golden-hour Dolomites sunlight (Strada Passo mood)
   selectedVehicle: 'lx600',
   selectedPaintIndex: {
     escalade: 0,

@@ -123,28 +123,28 @@ export class SkyAndWeather {
 
     // Convert hour (6 = sunrise, 12 = noon, 18.5 = sunset) to elevation angle
     const sunProgress = (this.timeOfDay - 6.0) / 12.5;
-    const rawElevationDeg = Math.sin(sunProgress * Math.PI) * 58;
-    const elevationDeg = weather === 'night' ? -6 : weather === 'golden' ? 8.5 : Math.max(-4, rawElevationDeg);
-    const azimuthDeg = 125 + sunProgress * 120;
+    const rawElevationDeg = Math.sin(sunProgress * Math.PI) * 52;
+    const elevationDeg = weather === 'night' ? -6 : weather === 'golden' ? 13.5 : Math.max(-4, rawElevationDeg);
+    const azimuthDeg = 128 + sunProgress * 116;
 
     const phi = THREE.MathUtils.degToRad(90 - elevationDeg);
     const theta = THREE.MathUtils.degToRad(azimuthDeg);
     this.sunDirection.setFromSphericalCoords(1, phi, theta);
 
-    // Configure Sky shader uniforms for natural, non-oversaturated Mediterranean Alpine atmosphere
+    // Configure Sky shader uniforms for cinematic crisp Dolomites atmosphere
     const applySkyUniforms = (skyObj: Sky) => {
       const u = skyObj.material.uniforms;
       u['sunPosition'].value.copy(this.sunDirection);
       if (weather === 'clear') {
-        u['turbidity'].value = 3.6;
-        u['rayleigh'].value = 1.45;
-        u['mieCoefficient'].value = 0.0045;
-        u['mieDirectionalG'].value = 0.82;
+        u['turbidity'].value = 2.6;
+        u['rayleigh'].value = 1.85;
+        u['mieCoefficient'].value = 0.0038;
+        u['mieDirectionalG'].value = 0.84;
       } else if (weather === 'golden') {
-        u['turbidity'].value = 6.2;
-        u['rayleigh'].value = 2.4;
-        u['mieCoefficient'].value = 0.009;
-        u['mieDirectionalG'].value = 0.86;
+        u['turbidity'].value = 5.4;
+        u['rayleigh'].value = 2.65;
+        u['mieCoefficient'].value = 0.0075;
+        u['mieDirectionalG'].value = 0.88;
       } else if (weather === 'overcast') {
         u['turbidity'].value = 12.0;
         u['rayleigh'].value = 0.45;
@@ -176,59 +176,60 @@ export class SkyAndWeather {
 
     if (isNight) {
       this.sunLight.color.setHex(0x88a8d8); // Soft moonlight
-      this.sunLight.intensity = 0.42;
-      this.hemiLight.color.setHex(0x283856);
-      this.hemiLight.groundColor.setHex(0x161920);
+      this.sunLight.intensity = 0.48;
+      this.hemiLight.color.setHex(0x283a5c);
+      this.hemiLight.groundColor.setHex(0x14171d);
       this.hemiLight.intensity = 0.34;
-      this.fog.color.setHex(0x101724);
-      this.fog.density = 0.00105;
-      this.renderer.toneMappingExposure = 0.92;
+      this.fog.color.setHex(0x0d1524);
+      this.fog.density = 0.00085;
+      this.renderer.toneMappingExposure = 0.94;
     } else if (weather === 'golden') {
-      this.sunLight.color.setHex(0xffc992);
-      this.sunLight.intensity = 2.65;
-      this.hemiLight.color.setHex(0xdcb89a);
-      this.hemiLight.groundColor.setHex(0x4f463d);
-      this.hemiLight.intensity = 0.68;
-      this.fog.color.setHex(0xcab5a0);
-      this.fog.density = 0.00062;
-      this.renderer.toneMappingExposure = 1.02;
+      // High-contrast golden key light vs deep cool alpine shadow fill (Strada Passo look!)
+      this.sunLight.color.setHex(0xffc989);
+      this.sunLight.intensity = 3.25;
+      this.hemiLight.color.setHex(0x7ca2cc);
+      this.hemiLight.groundColor.setHex(0x3a3529);
+      this.hemiLight.intensity = 0.44;
+      this.fog.color.setHex(0xa89aa0);
+      this.fog.density = 0.00038;
+      this.renderer.toneMappingExposure = 0.92;
     } else if (weather === 'overcast') {
       this.sunLight.color.setHex(0xdce2e8);
-      this.sunLight.intensity = 1.25;
-      this.hemiLight.color.setHex(0xb8c2cc);
-      this.hemiLight.groundColor.setHex(0x4b504d);
-      this.hemiLight.intensity = 0.95;
-      this.fog.color.setHex(0xadb7c0);
-      this.fog.density = 0.00095;
-      this.renderer.toneMappingExposure = 1.0;
+      this.sunLight.intensity = 1.45;
+      this.hemiLight.color.setHex(0x9cb0c2);
+      this.hemiLight.groundColor.setHex(0x3a403a);
+      this.hemiLight.intensity = 0.72;
+      this.fog.color.setHex(0x96a3ae);
+      this.fog.density = 0.00072;
+      this.renderer.toneMappingExposure = 0.94;
     } else if (weather === 'fog') {
       this.sunLight.color.setHex(0xe5e6e0);
-      this.sunLight.intensity = 1.1;
-      this.hemiLight.color.setHex(0xc8d0d6);
-      this.hemiLight.groundColor.setHex(0x5b605c);
-      this.hemiLight.intensity = 0.92;
-      this.fog.color.setHex(0xc2cbd2);
-      this.fog.density = 0.0023;
-      this.renderer.toneMappingExposure = 0.98;
+      this.sunLight.intensity = 1.25;
+      this.hemiLight.color.setHex(0xb8c4ce);
+      this.hemiLight.groundColor.setHex(0x464d47);
+      this.hemiLight.intensity = 0.76;
+      this.fog.color.setHex(0xb4bec7);
+      this.fog.density = 0.00175;
+      this.renderer.toneMappingExposure = 0.92;
     } else if (weather === 'rain') {
-      this.sunLight.color.setHex(0xbcc9d6);
-      this.sunLight.intensity = 0.9;
-      this.hemiLight.color.setHex(0x8fa1b2);
-      this.hemiLight.groundColor.setHex(0x373c40);
-      this.hemiLight.intensity = 0.85;
-      this.fog.color.setHex(0x7c8a96);
-      this.fog.density = 0.00145;
-      this.renderer.toneMappingExposure = 0.96;
+      this.sunLight.color.setHex(0xb4c6d8);
+      this.sunLight.intensity = 1.1;
+      this.hemiLight.color.setHex(0x7a90a6);
+      this.hemiLight.groundColor.setHex(0x2c3338);
+      this.hemiLight.intensity = 0.70;
+      this.fog.color.setHex(0x6c7c8c);
+      this.fog.density = 0.00115;
+      this.renderer.toneMappingExposure = 0.94;
     } else {
-      // Natural crisp Alpine daylight
-      this.sunLight.color.setHex(0xfff5e6);
-      this.sunLight.intensity = 2.75;
-      this.hemiLight.color.setHex(0xa8c9e8);
-      this.hemiLight.groundColor.setHex(0x525748);
-      this.hemiLight.intensity = 0.72;
-      this.fog.color.setHex(0xb7c9da);
-      this.fog.density = 0.00048;
-      this.renderer.toneMappingExposure = 1.0;
+      // Crisp deep-blue Alpine afternoon with strong sunlight & sculpted shadows
+      this.sunLight.color.setHex(0xfff0d4);
+      this.sunLight.intensity = 3.1;
+      this.hemiLight.color.setHex(0x7fb0e0);
+      this.hemiLight.groundColor.setHex(0x3e4434);
+      this.hemiLight.intensity = 0.48;
+      this.fog.color.setHex(0x9ab4cf);
+      this.fog.density = 0.00032;
+      this.renderer.toneMappingExposure = 0.94;
     }
 
     // Re-bake HDR PMREM environment map for metallic/clear-coat PBR car reflections

@@ -10,8 +10,9 @@ import {
 import { PerfSnapshot } from '../core/PerformanceManager';
 import { VEHICLE_SPECS } from '../vehicles/VehicleSpecs';
 import { MinimapRenderer } from './MinimapRenderer';
-import { RoadNetwork } from '../world/RoadNetwork';
+import { RoadNetwork, TrailCheckpoint } from '../world/RoadNetwork';
 import { TerrainSystem } from '../world/TerrainSystem';
+import { TrailStatus } from '../world/TrailChallenge';
 
 export interface UICallbacks {
   onStartDrive: () => void;
@@ -25,6 +26,9 @@ export interface UICallbacks {
   onToggleHeadlights: () => void;
   onToggleDoors: () => void;
   onToggleMirrors: () => void;
+  onToggleLift: () => void;
+  onToggleDiffLock: () => void;
+  onRestartTrail: () => void;
   onSettingsChanged: (patch: Partial<GameSettings>) => void;
   onPresetSelected: (preset: GraphicsPreset) => void;
   onWeatherSelected: (weather: WeatherType, timeOfDay?: number) => void;
@@ -60,8 +64,16 @@ export class UIManager {
   private indRightEl!: HTMLElement;
   private absBadgeEl!: HTMLElement;
   private handbrakeBadgeEl!: HTMLElement;
+  private liftBadgeEl!: HTMLElement;
+  private diffBadgeEl!: HTMLElement;
+  private liftBtnEl!: HTMLElement;
+  private diffBtnEl!: HTMLElement;
+  private trailCardEl!: HTMLElement;
+  private trailTitleEl!: HTMLElement;
+  private trailMetaEl!: HTMLElement;
   private vehicleTagEl!: HTMLElement;
   private surfaceTagEl!: HTMLElement;
+  private activeCheckpoints: TrailCheckpoint[] = [];
 
   private toastTimer = 0;
   private uiMode: 'menu' | 'showroom' | 'playing' | 'paused' = 'menu';
@@ -78,6 +90,7 @@ export class UIManager {
     this.cb = callbacks;
 
     this.renderShell(roads);
+    this.activeCheckpoints = roads.trailCheckpoints;
     const minimapCanvas = this.root.querySelector('#hud-minimap') as HTMLCanvasElement;
     this.minimap = new MinimapRenderer(minimapCanvas, roads, terrain);
 
@@ -101,7 +114,7 @@ export class UIManager {
 
   private renderShell(roads: RoadNetwork): void {
     const landmarkButtons = roads.landmarks
-      .filter((l) => l.kind !== 'showroom')
+      .filter((l) => l.kind !== 'camp')
       .map(
         (l) => `<button class="chip-btn" data-teleport="${l.id}">${l.name}</button>`
       )
@@ -111,21 +124,21 @@ export class UIManager {
       <!-- MAIN MENU OVERLAY -->
       <div id="screen-menu" class="overlay-screen">
         <div class="menu-panel">
-          <div class="brand-kicker">OPEN-WORLD DRIVING SIMULATOR</div>
+          <div class="brand-kicker">ALPINE OFF-ROAD SUV SIMULATOR</div>
           <h1 class="brand-title">ORIZZONTE <span>LIBERO</span></h1>
-          <p class="brand-sub">Explore 16 km² of Alpine passes, lakeside viaducts, mountain tunnels, and sunlit Italian towns in two bespoke flagship luxury SUVs.</p>
+          <p class="brand-sub">Conquer 16 km² of rugged Alpine mountains, pine forest mud trails, rocky ridges, lakeside viaducts, and rock tunnels in the Lexus LX 600 and Cadillac Escalade.</p>
           <div class="menu-actions">
-            <button id="btn-play" class="btn-primary">DRIVE NOW</button>
+            <button id="btn-play" class="btn-primary">HIT THE TRAIL</button>
             <button id="btn-showroom" class="btn-secondary">GARAGE & VEHICLE SELECT</button>
             <button id="btn-menu-settings" class="btn-ghost">SETTINGS & GRAPHICS</button>
           </div>
           <div class="controls-strip">
             <span><b>WASD</b> Drive</span>
+            <span><b>H</b> Air/AHC Lift</span>
+            <span><b>G</b> 4WD Diff Lock</span>
             <span><b>SPACE</b> Handbrake</span>
             <span><b>C</b> Camera</span>
             <span><b>L</b> Lights</span>
-            <span><b>Q/E</b> Signals</span>
-            <span><b>F</b> Doors</span>
             <span><b>R</b> Reset</span>
             <span><b>ESC</b> Pause</span>
           </div>
@@ -179,14 +192,20 @@ export class UIManager {
             <canvas id="hud-minimap" width="176" height="176"></canvas>
           </div>
           <div class="hud-meta-pill">
-            <span id="hud-vehicle-tag">CADILLAC ESCALADE</span>
+            <span id="hud-vehicle-tag">LEXUS LX 600</span>
             <span class="dot">·</span>
             <span id="hud-surface-tag">ASPHALT</span>
+          </div>
+          <div id="hud-trail-card" class="hud-trail-card">
+            <div id="hud-trail-title" class="trail-title">SUMMIT TRAIL · 1/6</div>
+            <div id="hud-trail-meta" class="trail-meta">Forest Trail Gate · 120m</div>
           </div>
         </div>
 
         <!-- Top-right quick controls -->
         <div class="hud-top-right">
+          <button id="hud-btn-lift" class="hud-pill-btn" title="AHC / Air Ride Lift (H)">LIFT: STD</button>
+          <button id="hud-btn-diff" class="hud-pill-btn" title="4WD Low-Range & Center Diff Lock (G)">4WD: AWD</button>
           <button id="hud-btn-cam" class="hud-pill-btn" title="Change Camera (C)"><span id="hud-cam-badge">CHASE CAM</span></button>
           <button id="hud-btn-lights" class="hud-pill-btn" title="Headlights (L)"><span id="hud-light-badge">LIGHTS: OFF</span></button>
           <button id="hud-btn-doors" class="hud-pill-btn" title="Toggle Doors (F)">DOORS</button>
@@ -199,6 +218,8 @@ export class UIManager {
         <div class="hud-cluster">
           <div class="cluster-signals">
             <span id="hud-ind-l" class="signal-arrow">◀</span>
+            <span id="hud-lift" class="status-tag">LIFT</span>
+            <span id="hud-diff" class="status-tag">4WDL</span>
             <span id="hud-abs" class="status-tag">ABS</span>
             <span id="hud-hb" class="status-tag">PARK</span>
             <span id="hud-ind-r" class="signal-arrow">▶</span>
@@ -231,7 +252,8 @@ export class UIManager {
             <button id="btn-resume" class="btn-primary">RESUME DRIVING</button>
             <button id="btn-pause-showroom" class="btn-secondary">SWITCH VEHICLE / PAINT</button>
             <button id="btn-pause-settings" class="btn-secondary">GRAPHICS & AUDIO SETTINGS</button>
-            <button id="btn-pause-reset" class="btn-ghost">RESET VEHICLE ON ROAD</button>
+            <button id="btn-pause-reset" class="btn-ghost">RESET VEHICLE ON TRAIL</button>
+            <button id="btn-pause-trail" class="btn-ghost">RESTART SUMMIT HILLCLIMB</button>
             <button id="btn-pause-menu" class="btn-ghost">MAIN MENU</button>
           </div>
           <div class="teleport-section">
@@ -359,6 +381,13 @@ export class UIManager {
     this.indRightEl = this.root.querySelector('#hud-ind-r')!;
     this.absBadgeEl = this.root.querySelector('#hud-abs')!;
     this.handbrakeBadgeEl = this.root.querySelector('#hud-hb')!;
+    this.liftBadgeEl = this.root.querySelector('#hud-lift')!;
+    this.diffBadgeEl = this.root.querySelector('#hud-diff')!;
+    this.liftBtnEl = this.root.querySelector('#hud-btn-lift')!;
+    this.diffBtnEl = this.root.querySelector('#hud-btn-diff')!;
+    this.trailCardEl = this.root.querySelector('#hud-trail-card')!;
+    this.trailTitleEl = this.root.querySelector('#hud-trail-title')!;
+    this.trailMetaEl = this.root.querySelector('#hud-trail-meta')!;
     this.vehicleTagEl = this.root.querySelector('#hud-vehicle-tag')!;
     this.surfaceTagEl = this.root.querySelector('#hud-surface-tag')!;
   }
@@ -383,6 +412,8 @@ export class UIManager {
     });
 
     // HUD buttons
+    q('#hud-btn-lift').addEventListener('click', () => this.cb.onToggleLift());
+    q('#hud-btn-diff').addEventListener('click', () => this.cb.onToggleDiffLock());
     q('#hud-btn-cam').addEventListener('click', () => this.cb.onCycleCamera());
     q('#hud-btn-lights').addEventListener('click', () => this.cb.onToggleHeadlights());
     q('#hud-btn-doors').addEventListener('click', () => this.cb.onToggleDoors());
@@ -396,6 +427,10 @@ export class UIManager {
     q('#btn-pause-settings').addEventListener('click', () => this.openSettings());
     q('#btn-pause-reset').addEventListener('click', () => {
       this.cb.onResetVehicle();
+      this.cb.onResume();
+    });
+    q('#btn-pause-trail').addEventListener('click', () => {
+      this.cb.onRestartTrail();
       this.cb.onResume();
     });
     q('#btn-pause-menu').addEventListener('click', () => this.cb.onReturnToMenu());
@@ -587,7 +622,7 @@ export class UIManager {
     this.toastTimer = durationMs / 1000;
   }
 
-  update(dt: number, telemetry: VehicleTelemetry, perf: PerfSnapshot): void {
+  update(dt: number, telemetry: VehicleTelemetry, perf: PerfSnapshot, trail?: TrailStatus): void {
     if (this.toastTimer > 0) {
       this.toastTimer -= dt;
       if (this.toastTimer <= 0) {
@@ -626,10 +661,35 @@ export class UIManager {
 
     this.indLeftEl.classList.toggle('lit', telemetry.leftIndicator);
     this.indRightEl.classList.toggle('lit', telemetry.rightIndicator);
+    this.liftBadgeEl.classList.toggle('lit', telemetry.offroadLift);
+    this.diffBadgeEl.classList.toggle('lit', telemetry.diffLock);
+    this.liftBtnEl.textContent = telemetry.offroadLift ? 'LIFT: HIGH' : 'LIFT: STD';
+    this.liftBtnEl.classList.toggle('active', telemetry.offroadLift);
+    this.diffBtnEl.textContent = telemetry.diffLock ? '4WD: LOCKED' : '4WD: AWD';
+    this.diffBtnEl.classList.toggle('active', telemetry.diffLock);
     this.absBadgeEl.classList.toggle('lit', telemetry.absActive);
     this.handbrakeBadgeEl.classList.toggle('lit', telemetry.handbrake);
     this.surfaceTagEl.textContent = telemetry.surfaceType.toUpperCase();
 
-    this.minimap.render(telemetry.positionX, telemetry.positionZ, telemetry.headingRad);
+    let nextCp: TrailCheckpoint | null = null;
+    if (trail) {
+      if (trail.finished) {
+        const bestStr = trail.bestTimeSec
+          ? `${Math.floor(trail.bestTimeSec / 60)}:${(trail.bestTimeSec % 60).toFixed(1).padStart(4, '0')}`
+          : '--';
+        this.trailTitleEl.textContent = 'SUMMIT CONQUERED';
+        this.trailMetaEl.textContent = `Best: ${bestStr} · Pause to Restart`;
+      } else {
+        const fmt = (sec: number) =>
+          `${Math.floor(sec / 60)}:${(sec % 60).toFixed(1).padStart(4, '0')}`;
+        const timerText = trail.active ? ` · ${fmt(trail.elapsedSec)}` : '';
+        this.trailTitleEl.textContent = `SUMMIT TRAIL · ${trail.currentIndex + 1}/${trail.total}${timerText}`;
+        this.trailMetaEl.textContent = `${trail.nextName} · ${Math.round(trail.nextDistM)}m`;
+        nextCp = this.activeCheckpoints[trail.currentIndex] ?? null;
+      }
+      this.trailCardEl.classList.remove('hidden');
+    }
+
+    this.minimap.render(telemetry.positionX, telemetry.positionZ, telemetry.headingRad, nextCp);
   }
 }

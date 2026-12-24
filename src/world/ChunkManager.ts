@@ -19,9 +19,9 @@ interface LoadedChunk {
 export const CHUNK_SIZE = 256;
 
 /**
- * Spatial grid streaming system for the 4km x 4km open world.
- * Dynamically streams terrain meshes (with LOD), Rapier terrain colliders (only near player!),
- * instanced forests, rocks, buildings, streetlights and road signs, and disposes out-of-range GPU memory.
+ * Spatial grid streaming system for the 4km x 4km pure Alpine off-road open world.
+ * Streams terrain meshes (with LOD), Rapier terrain trimeshes, and REAL solid Rapier
+ * colliders for every tree trunk, boulder, rock, streetlamp pole & road sign inside active physics chunks.
  */
 export class ChunkManager {
   public readonly root = new THREE.Group();
@@ -59,7 +59,8 @@ export class ChunkManager {
   }
 
   setStreamingConfig(radius: number, vegetationScale: number): void {
-    const changed = this.chunkRadius !== radius || Math.abs(this.vegetationScale - vegetationScale) > 0.05;
+    const changed =
+      this.chunkRadius !== radius || Math.abs(this.vegetationScale - vegetationScale) > 0.05;
     this.chunkRadius = radius;
     this.vegetationScale = vegetationScale;
     if (changed) {
@@ -77,13 +78,17 @@ export class ChunkManager {
   }
 
   /**
-   * Synchronously ensures the immediate 3x3 chunks around spawn exist before first physics frame.
+   * Synchronously ensures the immediate 3x3 chunks around (x, z) exist with full solid colliders.
    */
   preloadAround(x: number, z: number): void {
     const pcx = Math.floor(x / CHUNK_SIZE);
     const pcz = Math.floor(z / CHUNK_SIZE);
     for (let dx = -1; dx <= 1; dx++) {
       for (let dz = -1; dz <= 1; dz++) {
+        const key = `${pcx + dx}_${pcz + dz}`;
+        const existing = this.chunks.get(key);
+        if (existing && existing.lod === 0 && existing.hasPhysics) continue;
+        if (existing) this.unloadChunk(key, existing);
         this.ensureChunk(pcx + dx, pcz + dz, 0, true);
       }
     }
@@ -99,13 +104,12 @@ export class ChunkManager {
     const minWorldChunk = -8;
     const maxWorldChunk = 7;
 
-    // 1. Unload chunks outside radius + 1 hysteresis
+    // 1. Unload out-of-range chunks + detach distant physics colliders
     for (const [key, chunk] of this.chunks) {
       const dist = Math.max(Math.abs(chunk.cx - pcx), Math.abs(chunk.cz - pcz));
       if (dist > r + 1) {
         this.unloadChunk(key, chunk);
       } else {
-        // Dynamically detach distant physics colliders (> 1 chunk away) to keep Rapier blazingly fast!
         const shouldHavePhysics = dist <= 1;
         if (chunk.hasPhysics && !shouldHavePhysics) {
           this.physics.removeColliderGroup(chunk.key);
@@ -114,7 +118,7 @@ export class ChunkManager {
       }
     }
 
-    // 2. Stream in missing or upgraded chunks (budget max 2 chunks per frame for zero-stutter driving!)
+    // 2. Stream missing or upgraded chunks (max 2 per frame for zero stutter)
     let builtThisFrame = 0;
     for (let ring = 0; ring <= r && builtThisFrame < 2; ring++) {
       for (let dx = -ring; dx <= ring && builtThisFrame < 2; dx++) {
@@ -122,7 +126,9 @@ export class ChunkManager {
           if (Math.max(Math.abs(dx), Math.abs(dz)) !== ring) continue;
           const cx = pcx + dx;
           const cz = pcz + dz;
-          if (cx < minWorldChunk || cx > maxWorldChunk || cz < minWorldChunk || cz > maxWorldChunk) continue;
+          if (cx < minWorldChunk || cx > maxWorldChunk || cz < minWorldChunk || cz > maxWorldChunk) {
+            continue;
+          }
 
           const desiredLod = ring <= 1 ? 0 : 1;
           const desiredPhysics = ring <= 1;
@@ -176,13 +182,12 @@ export class ChunkManager {
         positions[vIdx * 3 + 1] = s.height;
         positions[vIdx * 3 + 2] = wz;
 
-        uvs[vIdx * 2] = wx / 128;
-        uvs[vIdx * 2 + 1] = wz / 128;
+        uvs[vIdx * 2] = wx / 96;
+        uvs[vIdx * 2 + 1] = wz / 96;
         vIdx++;
       }
     }
 
-    // Compute approximate vertex slope & biome colors
     const rowLen = segments + 1;
     for (let iz = 0; iz <= segments; iz++) {
       for (let ix = 0; ix <= segments; ix++) {
@@ -240,10 +245,9 @@ export class ChunkManager {
     group.add(terrainMesh);
 
     if (withPhysics) {
-      this.physics.addChunkTrimesh(key, positions, indices, 0.88);
+      this.physics.addChunkTrimesh(key, positions, indices, 0.9);
     }
 
-    // Populate chunk props (instanced pine/cypress forests, boulders, streetlights, signs, urban & villa buildings)
     this.populateChunkProps(group, cx, cz, originX, originZ, lod, withPhysics, key);
 
     this.root.add(group);
@@ -276,166 +280,216 @@ export class ChunkManager {
     withPhysics: boolean,
     chunkKey: string
   ): void {
-    const rand = this.seededRand(cx * 73856093 ^ cz * 19349663);
+    const rand = this.seededRand((cx * 73856093) ^ (cz * 19349663));
     const a = this.props.assets;
 
     const pineMatrices: THREE.Matrix4[] = [];
+    const pineColors: THREE.Color[] = [];
     const cypressMatrices: THREE.Matrix4[] = [];
+    const cypressColors: THREE.Color[] = [];
     const rockMatrices: THREE.Matrix4[] = [];
+    const rockColors: THREE.Color[] = [];
+    const grassMatrices: THREE.Matrix4[] = [];
+    const grassColors: THREE.Color[] = [];
     const lampMatrices: THREE.Matrix4[] = [];
     const signMatrices: THREE.Matrix4[] = [];
 
     const dummy = new THREE.Object3D();
 
-    // 1. Vegetation & Boulders (InstancedMesh — hundreds of trees in 2 draw calls!)
-    const baseTreeAttempts = Math.floor((lod === 0 ? 115 : 58) * this.vegetationScale);
+    // 1. Dense Alpine Pine & Mediterranean Cypress Forests (SOLID trunk colliders!)
+    const baseTreeAttempts = Math.floor((lod === 0 ? 155 : 72) * this.vegetationScale);
     for (let i = 0; i < baseTreeAttempts; i++) {
       const wx = originX + rand() * CHUNK_SIZE;
       const wz = originZ + rand() * CHUNK_SIZE;
       const sample = this.terrain.sample(wx, wz);
 
-      if (sample.height < 2.2 || sample.height > 142) continue;
+      if (sample.height < 2.4 || sample.height > 138) continue;
+      if (sample.biome === 'dirt_trail') continue;
 
       const rq = this.roads.query(wx, wz);
-      if (rq.sample && rq.distance < rq.halfWidth + 5.5) continue;
+      if (rq.sample && rq.distance < rq.halfWidth + 4.8) continue;
       const pad = this.roads.queryFlatPad(wx, wz);
-      if (pad.blend > 0.15) continue;
+      if (pad.blend > 0.12) continue;
+      // Keep immediate Alpine Basecamp Timber Lodge clearing open
+      if (Math.hypot(wx + 24, wz - 14) < 20) continue;
 
-      if (sample.biome === 'urban') continue;
-
-      const scale = 0.72 + rand() * 0.65;
-      dummy.position.set(wx, sample.height - 0.15, wz);
+      const scale = 0.72 + rand() * 0.72;
+      const heightStretch = 0.88 + rand() * 0.34;
+      dummy.position.set(wx, sample.height - 0.2, wz);
       dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-      dummy.scale.set(scale, scale * (0.88 + rand() * 0.3), scale);
+      dummy.scale.set(scale, scale * heightStretch, scale);
       dummy.updateMatrix();
 
-      if (sample.biome === 'residential' || sample.biome === 'countryside') {
-        if (rand() < 0.62) {
+      // Organic per-tree color tint variation (avoids artificial flat-green clones)
+      const tint = 0.8 + rand() * 0.42;
+      const warmShift = (rand() - 0.5) * 0.12;
+
+      if (sample.biome === 'meadow' || sample.biome === 'shore') {
+        if (rand() < 0.52) {
           cypressMatrices.push(dummy.matrix.clone());
+          cypressColors.push(new THREE.Color(tint * (0.95 + warmShift), tint, tint * 0.88));
+          if (withPhysics) {
+            this.physics.addStaticCylinder(
+              chunkKey,
+              wx,
+              sample.height + 2.8 * scale,
+              wz,
+              3.0 * scale,
+              Math.max(0.28, 0.38 * scale)
+            );
+          }
         } else {
           pineMatrices.push(dummy.matrix.clone());
+          pineColors.push(new THREE.Color(tint * (0.92 + warmShift), tint * 1.02, tint * 0.86));
+          if (withPhysics) {
+            this.physics.addStaticCylinder(
+              chunkKey,
+              wx,
+              sample.height + 3.0 * scale,
+              wz,
+              3.2 * scale,
+              Math.max(0.32, 0.42 * scale)
+            );
+          }
         }
-      } else if (sample.biome === 'forest' || sample.biome === 'alpine') {
-        if (sample.height < 126) {
+      } else if (sample.biome === 'forest' || sample.biome === 'alpine' || sample.biome === 'rock_ridge') {
+        if (sample.height < 124 && (sample.biome !== 'rock_ridge' || rand() < 0.45)) {
           pineMatrices.push(dummy.matrix.clone());
-        } else if (rand() < 0.35) {
-          rockMatrices.push(dummy.matrix.clone());
+          pineColors.push(new THREE.Color(tint * (0.88 + warmShift), tint, tint * 0.88));
+          if (withPhysics) {
+            this.physics.addStaticCylinder(
+              chunkKey,
+              wx,
+              sample.height + 3.0 * scale,
+              wz,
+              3.2 * scale,
+              Math.max(0.32, 0.42 * scale)
+            );
+          }
         }
       }
     }
 
-    // Alpine rocks & roadside boulders
-    const rockAttempts = lod === 0 ? 28 : 10;
+    // 2. Alpine Boulders & Trail-Side Rocks (SOLID sphere colliders — NEVER pass through!)
+    const rockAttempts = lod === 0 ? 52 : 16;
     for (let i = 0; i < rockAttempts; i++) {
       const wx = originX + rand() * CHUNK_SIZE;
       const wz = originZ + rand() * CHUNK_SIZE;
       const sample = this.terrain.sample(wx, wz);
-      if (sample.height < 1.5 || sample.biome === 'urban') continue;
-      const rq = this.roads.query(wx, wz);
-      if (rq.sample && rq.distance < rq.halfWidth + 4.0) continue;
+      if (sample.height < 1.2 || sample.biome === 'dirt_trail') continue;
 
-      const s = 0.6 + rand() * 2.1;
-      dummy.position.set(wx, sample.height - 0.25, wz);
+      const rq = this.roads.query(wx, wz);
+      if (rq.sample && rq.distance < rq.halfWidth + 2.8) continue;
+      const pad = this.roads.queryFlatPad(wx, wz);
+      if (pad.blend > 0.15) continue;
+      if (Math.hypot(wx + 24, wz - 14) < 18) continue;
+
+      // Extra big dramatic boulders on rocky ridges & alpine slopes — deeply embedded so ZERO float!
+      const ridgeBoost = sample.biome === 'rock_ridge' || sample.biome === 'alpine' ? 1.45 : 1.0;
+      const s = (0.55 + rand() * 1.95) * ridgeBoost;
+      const rockY = sample.height - 0.56 * s;
+
+      dummy.position.set(wx, rockY, wz);
       dummy.rotation.set(rand() * 3, rand() * 3, rand() * 3);
-      dummy.scale.set(s, s * 0.72, s * 0.9);
+      dummy.scale.set(s, s * 0.72, s * 0.92);
       dummy.updateMatrix();
       rockMatrices.push(dummy.matrix.clone());
+
+      const rTone = 0.72 + rand() * 0.34;
+      rockColors.push(new THREE.Color(rTone, rTone * 0.96, rTone * 0.90));
+
+      if (withPhysics) {
+        // Solid spherical collision matching embedded Icosahedron(1.42) boulder volume
+        this.physics.addStaticSphere(chunkKey, wx, rockY + 0.16 * s, wz, 1.15 * s);
+      }
     }
 
-    // 2. Streetlights & Road Signs along roads inside this chunk (LOD0 near chunks)
+    // 2b. Dense Swaying Alpine Grass Tufts (1 draw call per LOD0 chunk — huge Strada-style ground richness!)
+    if (lod === 0) {
+      const grassAttempts = Math.floor(380 * this.vegetationScale);
+      for (let i = 0; i < grassAttempts; i++) {
+        const wx = originX + rand() * CHUNK_SIZE;
+        const wz = originZ + rand() * CHUNK_SIZE;
+        const sample = this.terrain.sample(wx, wz);
+        if (
+          sample.height < 1.6 ||
+          sample.height > 105 ||
+          sample.biome === 'dirt_trail' ||
+          sample.biome === 'snow_peak'
+        ) {
+          continue;
+        }
+        const rq = this.roads.query(wx, wz);
+        if (rq.sample && rq.distance < rq.halfWidth + 1.35) continue;
+        const pad = this.roads.queryFlatPad(wx, wz);
+        if (pad.blend > 0.25) continue;
+
+        const gs = 0.75 + rand() * 0.95;
+        dummy.position.set(wx, sample.height - 0.12, wz);
+        dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+        dummy.scale.set(gs, gs * (0.75 + rand() * 0.55), gs);
+        dummy.updateMatrix();
+        grassMatrices.push(dummy.matrix.clone());
+
+        const gt = 0.76 + rand() * 0.42;
+        grassColors.push(new THREE.Color(gt * (0.95 + rand() * 0.12), gt, gt * 0.85));
+      }
+    }
+
+    // 3. Minimal Rustic Streetlights (only along bridge & tunnel approaches) + Trail/Road Signs
     if (lod === 0) {
       const samples = this.roads.samples;
       for (let i = 0; i < samples.length; i += 8) {
         const s = samples[i];
-        if (s.x < originX || s.x >= originX + CHUNK_SIZE || s.z < originZ || s.z >= originZ + CHUNK_SIZE) {
+        if (
+          s.x < originX ||
+          s.x >= originX + CHUNK_SIZE ||
+          s.z < originZ ||
+          s.z >= originZ + CHUNK_SIZE
+        ) {
           continue;
         }
         if (s.kind === 'tunnel') continue;
 
         const yaw = Math.atan2(s.tx, s.tz);
-        if (s.kind === 'urban' || s.kind === 'residential' || s.kind === 'bridge' || i % 16 === 0) {
+        if (s.kind === 'bridge' || (s.kind === 'highway' && i % 24 === 0)) {
           const side = (i / 8) % 2 === 0 ? 1 : -1;
-          const off = s.width * 0.5 + 1.35;
-          dummy.position.set(s.x + s.rx * side * off, s.y, s.z + s.rz * side * off);
+          const off = s.width * 0.5 + 1.45;
+          const lx = s.x + s.rx * side * off;
+          const lz = s.z + s.rz * side * off;
+          dummy.position.set(lx, s.y, lz);
           dummy.rotation.set(0, yaw + (side === 1 ? Math.PI : 0), 0);
           dummy.scale.set(1, 1, 1);
           dummy.updateMatrix();
           lampMatrices.push(dummy.matrix.clone());
+
+          if (withPhysics && s.kind !== 'bridge') {
+            this.physics.addStaticCylinder(chunkKey, lx, s.y + 3.8, lz, 3.8, 0.22);
+          }
         }
 
         if (i % 32 === 0 && s.kind !== 'bridge') {
-          const off = s.width * 0.5 + 1.85;
-          dummy.position.set(s.x + s.rx * off, s.y, s.z + s.rz * off);
+          const off = s.width * 0.5 + 1.9;
+          const sx = s.x + s.rx * off;
+          const sz = s.z + s.rz * off;
+          dummy.position.set(sx, s.y, sz);
           dummy.rotation.set(0, yaw, 0);
           dummy.scale.set(1, 1, 1);
           dummy.updateMatrix();
           signMatrices.push(dummy.matrix.clone());
+
+          if (withPhysics) {
+            this.physics.addStaticCylinder(chunkKey, sx, s.y + 1.5, sz, 1.5, 0.16);
+          }
         }
       }
     }
 
-    // 3. Urban Buildings (Centro Orizzonte) & Hillside Residential Villas
-    const buildingAttempts = lod === 0 ? 22 : 14;
-    const placedBuildings: { x: number; z: number; r: number }[] = [];
-    for (let i = 0; i < buildingAttempts; i++) {
-      const wx = originX + 16 + rand() * (CHUNK_SIZE - 32);
-      const wz = originZ + 16 + rand() * (CHUNK_SIZE - 32);
-      const sample = this.terrain.sample(wx, wz);
-      if (sample.biome !== 'urban' && sample.biome !== 'residential') continue;
-      if (sample.height < 4.5) continue;
-
-      const rq = this.roads.query(wx, wz);
-      if (!rq.sample) continue;
-      // Keep buildings nicely aligned facing nearby roads, never blocking pavement!
-      const minClear = sample.biome === 'urban' ? rq.halfWidth + 11.5 : rq.halfWidth + 13.0;
-      const maxDist = sample.biome === 'urban' ? 52 : 68;
-      if (rq.distance < minClear || rq.distance > maxDist) continue;
-
-      // Avoid fuel station & parking pads
-      const pad = this.roads.queryFlatPad(wx, wz);
-      if (pad.isAsphalt) continue;
-
-      const isUrban = sample.biome === 'urban';
-      const bw = isUrban ? 12 + rand() * 10 : 10 + rand() * 6;
-      const bd = isUrban ? 10 + rand() * 8 : 9 + rand() * 5;
-      const bh = isUrban ? 10 + rand() * 15 : 5.8 + rand() * 3.8;
-      const radius = Math.hypot(bw, bd) * 0.58;
-
-      let overlaps = false;
-      for (const prev of placedBuildings) {
-        if (Math.hypot(wx - prev.x, wz - prev.z) < radius + prev.r + 4.5) {
-          overlaps = true;
-          break;
-        }
-      }
-      if (overlaps) continue;
-      placedBuildings.push({ x: wx, z: wz, r: radius });
-
-      const roadYaw = Math.atan2(rq.sample.tx, rq.sample.tz);
-      const bMesh = this.props.buildDetailedBuilding(
-        isUrban ? 'town' : 'villa',
-        wx,
-        sample.height,
-        wz,
-        bw,
-        bh,
-        bd,
-        roadYaw,
-        Math.floor(rand() * 10),
-        this.physics,
-        withPhysics ? chunkKey : '__noop__'
-      );
-      if (!withPhysics) {
-        this.physics.removeColliderGroup('__noop__');
-      }
-      group.add(bMesh);
-    }
-
-    // Emit instanced meshes for zero draw-call explosion!
     const addInst = (
       geo: THREE.BufferGeometry,
       mat: THREE.Material,
       mats: THREE.Matrix4[],
+      colors: THREE.Color[] | null,
       castShadow: boolean
     ) => {
       if (mats.length === 0) return;
@@ -444,27 +498,33 @@ export class ChunkManager {
       inst.receiveShadow = true;
       for (let i = 0; i < mats.length; i++) {
         inst.setMatrixAt(i, mats[i]);
+        if (colors) inst.setColorAt(i, colors[i]);
       }
       inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
       group.add(inst);
     };
 
-    addInst(a.pineTreeGeo, a.pineFoliageMat, pineMatrices, true);
-    addInst(a.pineTrunkGeo, a.trunkMat, pineMatrices, false);
-    addInst(a.cypressGeo, a.cypressFoliageMat, cypressMatrices, true);
-    addInst(a.rockGeo, a.rockMat, rockMatrices, false);
-    addInst(a.lampPoleGeo, a.lampPoleMat, lampMatrices, false);
-    addInst(a.lampHeadGeo, a.lampGlowMat, lampMatrices, false);
-    addInst(a.signPostGeo, a.signMetalMat, signMatrices, false);
-    addInst(a.signBoardGeo, a.signBoardMat, signMatrices, false);
+    addInst(a.pineTreeGeo, a.pineFoliageMat, pineMatrices, pineColors, true);
+    addInst(a.pineTrunkGeo, a.trunkMat, pineMatrices, null, true);
+    addInst(a.cypressGeo, a.cypressFoliageMat, cypressMatrices, cypressColors, true);
+    addInst(a.rockGeo, a.rockMat, rockMatrices, rockColors, true);
+    addInst(a.grassGeo, a.grassMat, grassMatrices, grassColors, false);
+    addInst(a.lampPoleGeo, a.lampPoleMat, lampMatrices, null, false);
+    addInst(a.lampHeadGeo, a.lampGlowMat, lampMatrices, null, false);
+    addInst(a.signPostGeo, a.signMetalMat, signMatrices, null, false);
+    addInst(a.signBoardGeo, a.signBoardMat, signMatrices, null, false);
   }
 
   private unloadChunk(key: string, chunk: LoadedChunk): void {
     this.root.remove(chunk.group);
     chunk.terrainMesh.geometry.dispose();
-    // Dispose non-shared building geometries while preserving shared prop geometries/materials
     chunk.group.traverse((obj) => {
-      if ((obj as THREE.Mesh).isMesh && obj !== chunk.terrainMesh && !(obj as THREE.InstancedMesh).isInstancedMesh) {
+      if (
+        (obj as THREE.Mesh).isMesh &&
+        obj !== chunk.terrainMesh &&
+        !(obj as THREE.InstancedMesh).isInstancedMesh
+      ) {
         (obj as THREE.Mesh).geometry?.dispose();
       }
     });

@@ -4,6 +4,7 @@ import { TerrainSystem } from './TerrainSystem';
 import { RoadMeshBuilder } from './RoadMeshBuilder';
 import { ChunkManager } from './ChunkManager';
 import { WorldPropFactory } from './WorldProps';
+import { TrailChallenge } from './TrailChallenge';
 import { MaterialLibrary } from '../rendering/MaterialLibrary';
 import { PhysicsManager } from '../physics/PhysicsManager';
 import { AssetManager } from '../core/AssetManager';
@@ -13,11 +14,13 @@ export class WorldManager {
   public readonly terrain: TerrainSystem;
   public readonly chunks: ChunkManager;
   public readonly props: WorldPropFactory;
+  public readonly trail: TrailChallenge;
   public readonly root = new THREE.Group();
 
   private roadBuilder: RoadMeshBuilder;
   private waterMesh: THREE.Mesh;
   private fuelStations: LandmarkPoint[] = [];
+  private lastFocusPos = new THREE.Vector3(0, 7.2, 40);
 
   constructor(
     scene: THREE.Scene,
@@ -32,11 +35,11 @@ export class WorldManager {
     this.roadBuilder = new RoadMeshBuilder();
     this.chunks = new ChunkManager(this.terrain, this.roads, materials, physics, this.props);
 
-    // 1. Build entire connected road network, Ponte del Lago Viaduct Bridge & Galleria Aquila Tunnel
+    // 1. Build pure Alpine roads, dirt off-road trails, Ponte del Lago viaduct & Galleria Aquila tunnel
     const roadGroup = this.roadBuilder.buildAll(this.roads, materials, physics);
     this.root.add(roadGroup);
 
-    // 2. Build Lake Orizzonte water plane
+    // 2. Build Lake Orizzonte glacial water plane
     const waterGeo = new THREE.PlaneGeometry(1800, 1400, 1, 1);
     waterGeo.rotateX(-Math.PI / 2);
     this.waterMesh = new THREE.Mesh(waterGeo, materials.waterMaterial);
@@ -44,7 +47,7 @@ export class WorldManager {
     this.waterMesh.receiveShadow = true;
     this.root.add(this.waterMesh);
 
-    // 3. Build permanent Hero Landmarks (Fuel Stations & Orizzonte Luxury Auto Showroom)
+    // 3. Build rugged Alpine Timber Outposts (Fuel Stations) & Basecamp Lodge
     for (const lm of this.roads.landmarks) {
       if (lm.kind === 'fuel') {
         this.fuelStations.push(lm);
@@ -60,32 +63,43 @@ export class WorldManager {
       }
     }
 
-    // Luxury waterfront glass boutique showroom overlooking spawn promenade
-    const showroomBuilding = this.props.buildDetailedBuilding(
-      'showroom',
-      -26,
+    const basecampLodge = this.props.buildBasecampLodge(
+      -24,
       7.2,
-      12,
-      26,
-      8.5,
       14,
-      0,
-      0,
+      0.18,
       physics,
-      'landmark_showroom_bldg'
+      'landmark_basecamp_lodge'
     );
-    this.root.add(showroomBuilding);
+    this.root.add(basecampLodge);
 
-    // 4. Add streamed chunk root
+    // Trailhead wooden archway leading off Basecamp right onto Sentiero della Foresta!
+    const arch = this.props.buildTrailheadArch(
+      6,
+      7.5,
+      -4,
+      0.18,
+      physics,
+      'landmark_trailhead_arch'
+    );
+    this.root.add(arch);
+
+    // 4. Playable Alpine Summit Hillclimb checkpoint gates
+    this.trail = new TrailChallenge(scene, this.roads.trailCheckpoints);
+
+    // 5. Add streamed chunk root
     this.root.add(this.chunks.root);
     scene.add(this.root);
 
-    // Load Colab-generated Blender world GLBs, then refresh chunks to swap in sculpted foliage/villas
+    // Preload immediate spawn chunks synchronously so vehicle lands cleanly on frame 1
     const spawn = this.getSpawnPoint();
+    this.lastFocusPos.copy(spawn.position);
     this.chunks.preloadAround(spawn.position.x, spawn.position.z);
+
+    // Upgrade foliage meshes with Colab Blender GLBs asynchronously without disrupting active driving
     void this.props.loadColabWorldGLBs(assetManager).then(() => {
       this.chunks.reloadAllChunks();
-      this.chunks.preloadAround(spawn.position.x, spawn.position.z);
+      this.chunks.preloadAround(this.lastFocusPos.x, this.lastFocusPos.z);
     });
   }
 
@@ -97,9 +111,6 @@ export class WorldManager {
     };
   }
 
-  /**
-   * Finds the nearest smooth road surface point for pressing R (Reset Vehicle).
-   */
   getNearestRoadResetPoint(x: number, z: number): { position: THREE.Vector3; yaw: number } {
     const rq = this.roads.query(x, z);
     if (rq.sample && rq.distance < 180) {
@@ -112,9 +123,6 @@ export class WorldManager {
     return this.getSpawnPoint();
   }
 
-  /**
-   * Returns landmark if player is currently parked inside a Fuel Station refuel bay.
-   */
   checkFuelStationZone(pos: THREE.Vector3): LandmarkPoint | null {
     for (let i = 0; i < this.fuelStations.length; i++) {
       const fs = this.fuelStations[i];
@@ -132,10 +140,12 @@ export class WorldManager {
   }
 
   update(playerPos: THREE.Vector3): void {
+    this.lastFocusPos.copy(playerPos);
     this.chunks.update(playerPos);
   }
 
   dispose(): void {
+    this.trail.dispose();
     this.chunks.dispose();
     this.waterMesh.geometry.dispose();
   }

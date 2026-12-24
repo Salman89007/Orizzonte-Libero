@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 
-export type RoadKind = 'highway' | 'mountain' | 'urban' | 'residential' | 'bridge' | 'tunnel' | 'parking';
+export type RoadKind = 'highway' | 'mountain' | 'dirt' | 'bridge' | 'tunnel';
 
 export interface RoadSamplePoint {
   x: number;
   y: number;
   z: number;
-  tx: number; // unit tangent X
+  tx: number;
   ty: number;
-  tz: number; // unit tangent Z
-  rx: number; // unit right X (perpendicular horizontal)
-  rz: number; // unit right Z
+  tz: number;
+  rx: number;
+  rz: number;
   width: number;
   kind: RoadKind;
   roadId: string;
@@ -23,17 +23,18 @@ export interface RoadDefinition {
   kind: RoadKind;
   width: number;
   closed: boolean;
-  controlPoints: [number, number, number][]; // [x, y, z]
-  bridgeRanges?: [number, number][]; // normalized t ranges [t0, t1]
-  tunnelRanges?: [number, number][]; // normalized t ranges [t0, t1]
+  controlPoints: [number, number, number][];
+  bridgeRanges?: [number, number][];
+  tunnelRanges?: [number, number][];
 }
 
 export interface RoadQueryResult {
-  distance: number; // horizontal distance from road centerline
+  distance: number;
   halfWidth: number;
   elevation: number;
   kind: RoadKind;
   isOnRoad: boolean;
+  isPaved: boolean;
   isBridge: boolean;
   isTunnel: boolean;
   sample: RoadSamplePoint | null;
@@ -42,7 +43,7 @@ export interface RoadQueryResult {
 export interface LandmarkPoint {
   id: string;
   name: string;
-  kind: 'fuel' | 'town' | 'showroom' | 'mountain_overlook' | 'bridge' | 'tunnel' | 'residential' | 'parking';
+  kind: 'fuel' | 'camp' | 'overlook' | 'bridge' | 'tunnel' | 'trailhead';
   x: number;
   y: number;
   z: number;
@@ -50,167 +51,152 @@ export interface LandmarkPoint {
   radius: number;
 }
 
+export interface TrailCheckpoint {
+  id: number;
+  name: string;
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+}
+
 const CELL_SIZE = 32;
 
 /**
- * Connected multi-biome spline road network for Orizzonte Libero (4km x 4km):
- * - Grand Lakeside & Alpine Loop Highway (with Ponte del Lago Viaduct Bridge + Galleria Aquila Mountain Tunnel)
- * - Passo delle Aquile Winding Mountain Switchback Pass
- * - Centro Orizzonte Urban Town Streets & Plaza
- * - Collina Residenziale Hillside Villa Loop
- * - Val Verde Countryside Connector
+ * Pure Alpine Off-Road & Mountain Wilderness Trail Network (4 km x 4 km) — ZERO city blocks!
+ * Combines:
+ *  - Strada Alpina Scenic Perimeter Road (with Ponte del Lago Viaduct Bridge & Galleria Aquila Rock Tunnel)
+ *  - Passo delle Aquile Rugged Dirt/Gravel Mountain Summit Switchbacks (climbing to 124m Alpine peak)
+ *  - Sentiero della Foresta Dense Pine Forest Mud & Rock Off-Road Trail
+ *  - Riva del Lago Lakeside Gravel Beach Off-Road Track
+ *  - Cresta Rocciosa Eastern Rocky Ridge Off-Road Trail
  */
 export class RoadNetwork {
   public readonly roads: RoadDefinition[] = [];
   public readonly samples: RoadSamplePoint[] = [];
   public readonly roadSampleLists = new Map<string, RoadSamplePoint[]>();
   public readonly landmarks: LandmarkPoint[] = [];
+  public readonly trailCheckpoints: TrailCheckpoint[] = [];
 
   private grid = new Map<number, RoadSamplePoint[]>();
 
   constructor() {
     this.defineNetwork();
     this.buildSamplesAndIndex();
-    this.defineLandmarks();
+    this.defineLandmarksAndCheckpoints();
   }
 
   private defineNetwork(): void {
-    // 1. GRAND RING HIGHWAY — loops around Lake Orizzonte, crosses the Viaduct Bridge,
-    // sweeps through Centro Orizzonte town, climbs foothills, passes through the Mountain Tunnel, and returns!
+    // 1. STRADA ALPINA SCENIC LOOP — Mountain tarmac & gravel highway around Lake Orizzonte,
+    //    crossing Ponte del Lago Viaduct Bridge & piercing Galleria Aquila Rock Tunnel!
     this.roads.push({
-      id: 'grand_highway',
-      name: 'Strada Statale Orizzonte',
+      id: 'alpine_loop',
+      name: 'Strada Alpina',
       kind: 'highway',
-      width: 13.0,
+      width: 11.2,
       closed: true,
       controlPoints: [
-        // Start straight through Centro Orizzonte southern waterfront (spawn area!)
         [-140, 7.2, 40],
         [0, 7.2, 40],
-        [170, 7.2, 40],
-        [320, 8.5, 25],
-        // Sweeping east toward Collina Residenziale foothills
-        [520, 14.0, -40],
-        [720, 22.0, -180],
-        [860, 32.0, -400],
-        [840, 44.0, -680],
-        // Climbing into Alpine foothills north-east
-        [680, 56.0, -940],
-        [420, 66.0, -1120],
-        [120, 72.0, -1180],
-        // Approaching Galleria Aquila Mountain Tunnel (piercing the northern Alpine ridge)
-        [-180, 72.0, -1150],
-        [-420, 70.0, -1080],
+        [180, 8.2, 32],
+        [360, 12.5, -10],
+        [560, 21.0, -110],
+        [740, 32.0, -280],
+        [850, 44.0, -520],
+        [780, 56.0, -800],
+        [540, 66.0, -1040],
+        [240, 72.0, -1160],
+        [-120, 72.0, -1150],
+        [-410, 70.0, -1080],
         [-640, 62.0, -940],
-        // Descending western valley with sweeping views
         [-860, 46.0, -720],
         [-1020, 32.0, -440],
         [-1080, 22.0, -140],
-        [-1020, 18.5, 160],
-        // Approaching Ponte del Lago Viaduct Bridge spanning Lake Orizzonte!
+        [-1010, 18.5, 160],
         [-840, 18.0, 340],
         [-620, 18.0, 350],
         [-400, 14.0, 290],
         [-240, 8.2, 160],
       ],
-      // Bridge spans the lake inlet on the western-southern segment
       bridgeRanges: [[0.82, 0.915]],
-      // Tunnel pierces through the tall northern mountain spine
-      tunnelRanges: [[0.47, 0.545]],
+      tunnelRanges: [[0.47, 0.55]],
     });
 
-    // 2. PASSO DELLE AQUILE — Thrilling high-altitude winding Alpine mountain pass with hairpins!
+    // 2. PASSO DELLE AQUILE — Rugged Unpaved Alpine Dirt/Gravel Hairpin Summit Climb!
     this.roads.push({
-      id: 'alpine_pass',
-      name: 'Passo delle Aquile',
-      kind: 'mountain',
-      width: 9.6,
-      closed: false,
-      controlPoints: [
-        // Junction off Grand Highway (NE foothills)
-        [680, 56.0, -940],
-        [540, 64.0, -820],
-        [340, 74.0, -780],
-        [190, 84.0, -880], // hairpin 1
-        [240, 94.0, -1020],
-        [50, 104.0, -980],
-        [-110, 112.0, -840], // Summit overlook!
-        [-280, 108.0, -740],
-        [-430, 96.0, -830], // hairpin 2
-        [-540, 82.0, -720],
-        [-680, 66.0, -640],
-        [-820, 48.0, -700],
-        [-860, 46.0, -720], // Rejoins Grand Highway (NW descent)
-      ],
-    });
-
-    // 3. CENTRO ORIZZONTE — Urban Boulevard & Town Grid
-    this.roads.push({
-      id: 'town_avenue',
-      name: 'Corso Orizzonte',
-      kind: 'urban',
-      width: 11.0,
-      closed: false,
-      controlPoints: [
-        [0, 7.2, 40],
-        [0, 7.2, -70],
-        [0, 7.5, -190],
-        [95, 8.0, -240],
-        [210, 8.2, -220],
-        [260, 8.0, -110],
-        [250, 7.6, 30],
-      ],
-    });
-
-    // Cross street through town plaza & fuel station
-    this.roads.push({
-      id: 'town_cross',
-      name: 'Via del Porto',
-      kind: 'urban',
-      width: 10.0,
-      closed: false,
-      controlPoints: [
-        [-110, 7.2, -90],
-        [0, 7.2, -90],
-        [130, 7.5, -90],
-        [260, 8.0, -90],
-      ],
-    });
-
-    // 4. COLLINA RESIDENZIALE — Scenic Hillside Residential Neighbourhood Loop
-    this.roads.push({
-      id: 'residential_loop',
-      name: 'Viale delle Ville',
-      kind: 'residential',
+      id: 'summit_trail',
+      name: 'Passo delle Aquile Off-Road Climb',
+      kind: 'dirt',
       width: 8.8,
       closed: false,
       controlPoints: [
-        [520, 14.0, -40],
-        [630, 19.0, 90],
-        [780, 26.0, 160],
-        [920, 31.0, 70],
-        [950, 30.0, -90],
-        [860, 26.0, -210],
-        [720, 22.0, -180],
+        [540, 66.0, -1040],
+        [440, 72.0, -860],
+        [270, 82.0, -780],
+        [160, 92.0, -890],
+        [210, 102.0, -1020],
+        [30, 114.0, -960],
+        [-120, 124.0, -820], // Alpine Snow-Line Summit Overlook!
+        [-290, 114.0, -720],
+        [-430, 98.0, -820],
+        [-560, 82.0, -700],
+        [-700, 64.0, -640],
+        [-860, 46.0, -720],
       ],
     });
 
-    // 5. VAL VERDE COUNTRYSIDE SCENIC ROAD — Southern rolling countryside & forest loop
+    // 3. SENTIERO DELLA FORESTA — Winding Pine Forest Dirt & Rock Trail right from Basecamp!
     this.roads.push({
-      id: 'countryside_road',
-      name: 'Strada Val Verde',
-      kind: 'mountain',
-      width: 9.2,
+      id: 'forest_trail',
+      name: 'Sentiero della Foresta',
+      kind: 'dirt',
+      width: 7.8,
       closed: false,
       controlPoints: [
-        [320, 8.5, 25],
-        [390, 11.0, 210],
-        [520, 17.5, 420],
-        [660, 23.0, 640],
-        [460, 21.0, 840],
-        [180, 16.0, 880],
-        [-110, 14.0, 760],
-        [-340, 13.5, 560],
+        [0, 7.2, 40],
+        [18, 9.5, -80],
+        [-45, 16.0, -210],
+        [65, 25.0, -350],
+        [190, 34.0, -470],
+        [110, 46.0, -610],
+        [-40, 58.0, -690],
+        [-120, 124.0, -820], // Direct brutal off-road ascent to the Summit!
+      ],
+    });
+
+    // 4. CRESTA ROCCIOSA — Eastern Rocky Ridge & Valley Off-Road Loop
+    this.roads.push({
+      id: 'ridge_trail',
+      name: 'Cresta Rocciosa Ridge Trail',
+      kind: 'dirt',
+      width: 8.2,
+      closed: false,
+      controlPoints: [
+        [360, 12.5, -10],
+        [490, 22.0, 120],
+        [660, 34.0, 200],
+        [840, 42.0, 90],
+        [910, 38.0, -110],
+        [740, 32.0, -280],
+      ],
+    });
+
+    // 5. RIVA DEL LAGO — Southern Valley & Lakeside Gravel Trail
+    this.roads.push({
+      id: 'lakeshore_trail',
+      name: 'Riva del Lago Trail',
+      kind: 'dirt',
+      width: 8.2,
+      closed: false,
+      controlPoints: [
+        [180, 8.2, 32],
+        [270, 11.5, 220],
+        [420, 18.0, 440],
+        [560, 24.0, 660],
+        [320, 20.0, 840],
+        [40, 14.0, 820],
+        [-210, 10.5, 650],
+        [-360, 13.0, 480],
         [-400, 14.0, 290],
       ],
     });
@@ -224,7 +210,7 @@ export class RoadNetwork {
       const pts = def.controlPoints.map(([x, y, z]) => new THREE.Vector3(x, y, z));
       const curve = new THREE.CatmullRomCurve3(pts, def.closed, 'catmullrom', 0.45);
       const totalLen = curve.getLength();
-      const stepDist = 4.0; // dense 4-meter spline spacing for silky smooth road elevation & banking
+      const stepDist = 4.0;
       const count = Math.max(24, Math.ceil(totalLen / stepDist));
       const list: RoadSamplePoint[] = [];
 
@@ -234,7 +220,6 @@ export class RoadNetwork {
         curve.getPointAt(u, tmpP);
         curve.getTangentAt(u, tmpT).normalize();
 
-        // Horizontal right vector (tangent x up)
         const hLen = Math.hypot(tmpT.x, tmpT.z) || 1;
         const rx = -tmpT.z / hLen;
         const rz = tmpT.x / hLen;
@@ -275,8 +260,7 @@ export class RoadNetwork {
         list.push(sample);
         this.samples.push(sample);
 
-        // Insert into spatial hash cells covering road width + embankment margin
-        const margin = def.width * 0.5 + 24;
+        const margin = def.width * 0.5 + 22;
         const minCx = Math.floor((sample.x - margin) / CELL_SIZE);
         const maxCx = Math.floor((sample.x + margin) / CELL_SIZE);
         const minCz = Math.floor((sample.z - margin) / CELL_SIZE);
@@ -293,71 +277,50 @@ export class RoadNetwork {
           }
         }
       }
-
       this.roadSampleLists.set(def.id, list);
     }
   }
 
-  private defineLandmarks(): void {
+  private defineLandmarksAndCheckpoints(): void {
     this.landmarks.push(
       {
-        id: 'spawn_waterfront',
-        name: 'Orizzonte Waterfront Promenade',
-        kind: 'showroom',
+        id: 'basecamp_spawn',
+        name: 'Orizzonte Alpine Basecamp',
+        kind: 'camp',
         x: 0,
         y: 7.2,
         z: 40,
-        yaw: -Math.PI * 0.5, // Facing east along Grand Highway toward Centro Orizzonte
-        radius: 30,
+        yaw: -Math.PI * 0.5,
+        radius: 28,
       },
       {
-        id: 'fuel_town',
-        name: 'Orizzonte Eni Fuel Station',
+        id: 'fuel_basecamp',
+        name: 'Basecamp Fuel & Trail Outpost',
         kind: 'fuel',
-        x: 130,
-        y: 7.4,
+        x: 115,
+        y: 7.8,
         z: 16,
         yaw: 0,
         radius: 22,
       },
       {
-        id: 'town_plaza',
-        name: 'Centro Orizzonte Plaza',
-        kind: 'town',
-        x: 120,
-        y: 7.5,
-        z: -140,
-        yaw: 0,
-        radius: 150,
-      },
-      {
-        id: 'parking_waterfront',
-        name: 'Lakeside Luxury Parking',
-        kind: 'parking',
-        x: -75,
-        y: 7.2,
-        z: 68,
-        yaw: 0,
-        radius: 28,
-      },
-      {
-        id: 'residential_hills',
-        name: 'Collina Residenziale',
-        kind: 'residential',
-        x: 790,
-        y: 25.0,
-        z: -10,
-        yaw: 0,
-        radius: 190,
+        id: 'forest_trailhead',
+        name: 'Forest Off-Road Trailhead',
+        kind: 'trailhead',
+        x: 18,
+        y: 9.5,
+        z: -80,
+        yaw: 0.2,
+        radius: 24,
       },
       {
         id: 'alpine_overlook',
-        name: 'Passo delle Aquile Overlook & Fuel',
+        name: 'Passo delle Aquile Summit (124m)',
         kind: 'fuel',
-        x: -110,
-        y: 112.0,
-        z: -840,
-        yaw: 0.4,
+        x: -120,
+        y: 124.0,
+        z: -820,
+        yaw: 0.5,
         radius: 26,
       },
       {
@@ -372,14 +335,34 @@ export class RoadNetwork {
       },
       {
         id: 'alpine_tunnel',
-        name: 'Galleria Aquila Tunnel',
+        name: 'Galleria Aquila Rock Tunnel',
         kind: 'tunnel',
         x: -290,
         y: 71.0,
         z: -1115,
         yaw: 0,
         radius: 110,
+      },
+      {
+        id: 'ridge_lookout',
+        name: 'Cresta Rocciosa Ridge',
+        kind: 'overlook',
+        x: 840,
+        y: 42.0,
+        z: 90,
+        yaw: 0,
+        radius: 40,
       }
+    );
+
+    // Playable Off-Road Trail Hillclimb Checkpoints leading from Basecamp -> Forest Trail -> Alpine Summit!
+    this.trailCheckpoints.push(
+      { id: 1, name: 'Forest Trail Gate', x: 18, y: 9.5, z: -80, radius: 13 },
+      { id: 2, name: 'Pine Clearing Climb', x: -45, y: 16.0, z: -210, radius: 13 },
+      { id: 3, name: 'Boulder Switchback', x: 190, y: 34.0, z: -470, radius: 14 },
+      { id: 4, name: 'Timberline Ridge', x: 110, y: 46.0, z: -610, radius: 14 },
+      { id: 5, name: 'Eagle Pass Approach', x: -40, y: 58.0, z: -690, radius: 14 },
+      { id: 6, name: 'Passo delle Aquile Summit', x: -120, y: 124.0, z: -820, radius: 18 }
     );
   }
 
@@ -387,9 +370,6 @@ export class RoadNetwork {
     return ((cx + 4096) << 14) | (cz + 4096);
   }
 
-  /**
-   * Fast O(1) spatial-hash lookup of nearest road segment & elevation at world (x, z).
-   */
   query(x: number, z: number): RoadQueryResult {
     const cx = Math.floor(x / CELL_SIZE);
     const cz = Math.floor(z / CELL_SIZE);
@@ -416,8 +396,9 @@ export class RoadNetwork {
         distance: 9999,
         halfWidth: 0,
         elevation: 0,
-        kind: 'highway',
+        kind: 'dirt',
         isOnRoad: false,
+        isPaved: false,
         isBridge: false,
         isTunnel: false,
         sample: null,
@@ -426,46 +407,41 @@ export class RoadNetwork {
 
     const dist = Math.sqrt(bestDistSq);
     const halfW = bestSample.width * 0.5;
+    const isPaved = bestSample.kind !== 'dirt';
     return {
       distance: dist,
       halfWidth: halfW,
       elevation: bestSample.y,
       kind: bestSample.kind,
       isOnRoad: dist <= halfW + 0.65,
+      isPaved,
       isBridge: bestSample.kind === 'bridge' && dist <= halfW + 2.5,
       isTunnel: bestSample.kind === 'tunnel' && dist <= halfW + 3.5,
       sample: bestSample,
     };
   }
 
-  /**
-   * Checks whether (x, z) falls inside a flat town plaza / fuel station / parking pad.
-   */
-  queryFlatPad(x: number, z: number): { inside: boolean; blend: number; elevation: number; isAsphalt: boolean } {
-    // Centro Orizzonte waterfront fuel station + town pad
+  queryFlatPad(x: number, z: number): { inside: boolean; blend: number; elevation: number; isGravel: boolean } {
     const pads = [
-      { cx: 130, cz: 14, rx: 32, rz: 20, y: 7.2, asphalt: true }, // Town Fuel Station
-      { cx: -75, cz: 66, rx: 34, rz: 20, y: 7.2, asphalt: true }, // Waterfront Parking Plaza
-      { cx: 120, cz: -140, rx: 145, rz: 125, y: 7.4, asphalt: false }, // Urban Town Base Grade
-      { cx: -110, cz: -840, rx: 28, rz: 22, y: 112.0, asphalt: true }, // Alpine Summit Overlook
+      { cx: 115, cz: 16, rx: 28, rz: 18, y: 7.6, gravel: true },   // Basecamp Fuel Outpost
+      { cx: -120, cz: -820, rx: 28, rz: 24, y: 124.0, gravel: true }, // Summit Overlook
     ];
-
     for (let i = 0; i < pads.length; i++) {
       const p = pads[i];
       const nx = Math.abs(x - p.cx) / p.rx;
       const nz = Math.abs(z - p.cz) / p.rz;
       const d = Math.max(nx, nz);
-      if (d <= 1.35) {
-        const blend = d <= 1.0 ? 1.0 : 1.0 - (d - 1.0) / 0.35;
+      if (d <= 1.38) {
+        const blend = d <= 1.0 ? 1.0 : 1.0 - (d - 1.0) / 0.38;
         const smooth = blend * blend * (3 - 2 * blend);
         return {
           inside: d <= 1.0,
           blend: smooth,
           elevation: p.y,
-          isAsphalt: p.asphalt && d <= 0.96,
+          isGravel: p.gravel && d <= 0.96,
         };
       }
     }
-    return { inside: false, blend: 0, elevation: 0, isAsphalt: false };
+    return { inside: false, blend: 0, elevation: 0, isGravel: false };
   }
 }

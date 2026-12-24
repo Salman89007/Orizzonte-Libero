@@ -274,8 +274,9 @@ export class VehicleModel {
               metalness: 0.42,
               roughness: 0.22,
               clearcoat: 1.0,
-              clearcoatRoughness: 0.04,
-              envMapIntensity: 1.45,
+              clearcoatRoughness: 0.035,
+              envMapIntensity: 1.65,
+              side: THREE.DoubleSide,
             });
             phys.name = mat.name;
             mat.dispose();
@@ -288,8 +289,9 @@ export class VehicleModel {
               metalness: this.currentPaint.metalness,
               roughness: this.currentPaint.roughness,
               clearcoat: this.currentPaint.clearcoat,
-              clearcoatRoughness: this.currentPaint.clearcoatRoughness,
-              envMapIntensity: 1.45,
+              clearcoatRoughness: Math.min(0.05, this.currentPaint.clearcoatRoughness),
+              envMapIntensity: 1.72,
+              side: THREE.DoubleSide,
             });
             phys.name = mat.name;
             mat.dispose();
@@ -299,17 +301,18 @@ export class VehicleModel {
           } else if (matName.includes('glass')) {
             const isTint = matName.includes('tint') || matName.includes('privacy');
             const glass = new THREE.MeshPhysicalMaterial({
-              color: isTint ? 0x0b1116 : 0x182632,
-              roughness: 0.05,
-              metalness: 0.08,
-              opacity: isTint ? 0.80 : 0.34,
+              color: isTint ? 0x070b10 : 0x101c26,
+              roughness: 0.04,
+              metalness: 0.12,
+              opacity: isTint ? 0.72 : 0.32,
               transparent: true,
-              ior: 1.5,
-              reflectivity: 0.92,
+              ior: 1.52,
+              reflectivity: 0.96,
               clearcoat: 1.0,
-              clearcoatRoughness: 0.04,
-              envMapIntensity: 1.55,
+              clearcoatRoughness: 0.03,
+              envMapIntensity: 1.85,
               depthWrite: false,
+              side: THREE.DoubleSide,
             });
             mat.dispose();
             mat = glass;
@@ -486,10 +489,10 @@ export class VehicleModel {
     if (this.mirrorLeftNode) this.mirrorLeftNode.rotation.y = this.mirrorFoldAngle;
     if (this.mirrorRightNode) this.mirrorRightNode.rotation.y = -this.mirrorFoldAngle;
 
-    // 4. Update lights & headlights spotlights
-    const headIntensity = lights.headlights === 2 ? 5.2 : lights.headlights === 1 ? 3.0 : 0.18;
+    // 4. Update lights & headlights spotlights (refined crisp automotive LED levels — zero daytime bloom blowout!)
+    const headIntensity = lights.headlights === 2 ? 3.8 : lights.headlights === 1 ? 2.2 : 0.12;
     for (const m of this.headlightMats) m.emissiveIntensity = headIntensity;
-    for (const m of this.drlMats) m.emissiveIntensity = lights.headlights > 0 ? 3.2 : 2.3;
+    for (const m of this.drlMats) m.emissiveIntensity = lights.headlights > 0 ? 2.0 : 1.45;
 
     const spotPower = lights.headlights === 2 ? 185 : lights.headlights === 1 ? 95 : 0;
     const spotDist = lights.headlights === 2 ? 125 : 80;
@@ -498,9 +501,9 @@ export class VehicleModel {
     this.headSpotLeft.distance = spotDist;
     this.headSpotRight.distance = spotDist;
 
-    const tailIntensity = lights.braking ? 3.8 : lights.headlights > 0 ? 2.3 : 1.05;
+    const tailIntensity = lights.braking ? 3.2 : lights.headlights > 0 ? 1.85 : 1.05;
     for (const m of this.taillightMats) m.emissiveIntensity = tailIntensity;
-    for (const m of this.brakeMats) m.emissiveIntensity = lights.braking ? 5.2 : 0.14;
+    for (const m of this.brakeMats) m.emissiveIntensity = lights.braking ? 4.4 : 0.12;
     for (const m of this.reverseMats) m.emissiveIntensity = lights.reversing ? 4.4 : 0.0;
     for (const m of this.indLeftMats) m.emissiveIntensity = lights.leftIndicatorOn ? 4.8 : 0.0;
     for (const m of this.indRightMats) m.emissiveIntensity = lights.rightIndicatorOn ? 4.8 : 0.0;

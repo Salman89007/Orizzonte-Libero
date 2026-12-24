@@ -1,29 +1,33 @@
-# Orizzonte Libero — Open-World 3D Luxury SUV Driving Simulator
+# Orizzonte Libero — Alpine Off-Road 3D SUV Driving Simulator
 
-A high-fidelity, browser-based WebGL 2 open-world 3D driving simulator built with **Three.js**, **TypeScript**, **Rapier3D**, **Web Audio API**, and **Blender 4.2 LTS** (executed via Google Colab GPU).
+A high-fidelity, browser-based WebGL 2 open-world Alpine off-road driving simulator built with **Three.js**, **TypeScript**, **Rapier3D**, custom **GLSL shaders**, **Web Audio API**, and a **Colab GPU (`Hunyuan3D-2` + Blender 4.2 LTS)** asset pipeline.
 
-## Featured Vehicles (Sculpted in Blender 4.2 LTS + Draco GLB)
-1. **2025 Cadillac Escalade Sport Platinum** (`escalade_lod0.glb` — 37,964 tris, LOD1 — 18,084 tris)
-   - Sculpted upright silhouette, chrome-framed 3D shield mesh grille, multi-color Cadillac crest, stacked vertical LED blade headlights & towering full-height vertical rear LED blades, quad chrome exhausts, 24" turbine wheels with red Brembo calipers & forged suspension arms.
-   - Full 3-row cabin featuring the signature **55-inch pillar-to-pillar curved OLED display** with live speed, RPM, gear & navigation UI.
-   - 2,720 kg Air Ride Adaptive Suspension physics & 6.2L V8 procedural exhaust synthesis.
-2. **Lexus LX 600 Ultra Luxury (J310)** (`lx600_lod0.glb` — 49,232 tris, LOD1 — 22,280 tris)
-   - Sculpted clamshell hood with wide center valley scoop, 7-bar frameless floating-bar Lexus Spindle Grille & circular 'L' emblem, Triple-Beam LED headlights with L-arrowhead DRLs, continuous bright chrome D-pillar diamond `<` kink, full-width crimson rear L-blade LED light bar, spaced chrome `L E X U S` wordmark, brushed-silver rear skid diffuser, and 22" forged twin-spoke wheels with silver calipers.
-   - Full **Tazuna Cockpit** featuring hooded circular digital gauge cluster, floating 12.3" daylight navigation widescreen with rotary knob, 7" lower climate/Multi-Terrain display, vertical vents, knurled dials, T-shifter, cream semi-aniline seats & Lexus V-spoke steering wheel with paddle shifters.
-   - 2,580 kg Active Height Control (AHC) physics, tighter turning radius & 3.5L Twin-Turbo V6 synthesis with subtle turbo spool.
+## Rendering & Visual Pipeline (WebGL 2 / Custom GLSL)
+- **World-Space GLSL Terrain Splatting**: Zero repeating tile seams — blends lush Alpine moss/meadow greens, dry golden grass, stratified Dolomites limestone cliffs, damp river-pebble shorelines, muddy trail shoulders, and high-altitude snowcaps above 145 m.
+- **Custom GLSL Alpine Lake Water**: Multi-directional capillary wave normals, Schlick Fresnel sky/horizon reflections, sun glitter specular lobe, and matching exponential atmospheric fog.
+- **Golden-Hour Atmosphere & Shadows**: Warm low sun key light vs cool Alpine sky shadow fill, texel-snapped PCFSoft shadows, ACES Filmic tone mapping, wet-road specular sheen in rain, and crisp `UnrealBloomPass` highlights.
+- **Environment & Living Foliage**: 6-tier drooping vertex-AO Alpine spruce forests, cypress groves, embedded stratified boulders, swaying wind-shader grass tufts, Alpine reflector bollards, timber-and-stone Basecamp Lodge, Fuel Outpost, and Trailhead Arch.
+- **Soft GPU Dust & Spray Plumes**: Custom GLSL alpha-feathered `THREE.Points` particle system emitting earthy dirt/gravel plumes, grass dust, alpine snow spray, and asphalt tire smoke.
 
-## Open World (`Orizzonte Libero` — 16 km² Streamed Alpine-Mediterranean World)
-- **Lake Orizzonte** & waterfront promenade
-- **Centro Orizzonte** urban town plaza, glass boutique showroom & interactive **Fuel Station**
+## Pure Alpine Off-Road World (16 km² Streamed)
+- **Lake Orizzonte** & waterfront shoreline
+- **Basecamp Timber Lodge** & **Fuel Outpost** (interactive refueling)
 - **Ponte del Lago** elevated concrete viaduct bridge spanning Lake Orizzonte
-- **Passo delle Aquile** winding Alpine mountain switchback pass & snow-capped peaks
-- **Galleria Aquila** vaulted rock mountain tunnel with warm interior ceiling lights
-- **Collina Residenziale** hillside neighborhood with Blender-sculpted Italian villas
-- **Val Verde** rolling countryside, Alpine pine & Mediterranean cypress forests (`InstancedMesh` + chunk streaming)
+- **Passo delle Aquile** winding mountain pass & 6-gate **Summit Hillclimb Challenge** (live timer & best time saved in `localStorage`)
+- **Galleria Aquila** vaulted rock mountain tunnel with warm interior lights
+- **Forest, Ridge & Lakeshore Dirt Trails** with solid Rapier3D trunk, boulder, pole, and sign colliders in active physics chunks
+
+## Featured Vehicles
+1. **Lexus LX 600 Ultra Luxury (J310)** — 2,580 kg Hydraulic AHC suspension (`+0.12 m` lift), 3.5L Twin-Turbo V6 synthesis, tighter turning radius, Tazuna digital gauge + 12.3" daylight nav screen.
+2. **2025 Cadillac Escalade Sport Platinum** — 2,720 kg Air Ride suspension (`+0.12 m` lift), 6.2L V8 synthesis, 55" curved OLED cockpit display.
+
+> Current bundled GLBs in `public/assets/vehicles/` are the procedural Blender V3 meshes. To upgrade to curved, photo-reconstructed `Hunyuan3D-2` meshes on an A100/L4 GPU, run `scripts/colab/finish_lx600_a100.py`.
 
 ## Controls
 - `W / S` or `↑ / ↓`: Accelerate / Brake & Reverse
 - `A / D` or `← / →`: Steer
+- `H`: Toggle AHC / Air Ride Off-Road Lift (`+0.12 m`)
+- `G`: Toggle 4WD Low-Range Center Diff Lock
 - `Space`: Handbrake
 - `C`: Switch Camera (Chase / Cockpit / Hood / Free Drone)
 - `L`: Cycle Headlights (Off / Low / High Beam)
@@ -33,8 +37,7 @@ A high-fidelity, browser-based WebGL 2 open-world 3D driving simulator built wit
 - `R`: Reset Vehicle to Nearest Road
 - `T`: Cycle Weather & Time of Day
 - `P`: Toggle Performance Profiler HUD
-- `Esc`: Pause Menu & Fast-Travel Landmarks
-- **Gamepad API**: Full analog steering, triggers, camera orbit & button shortcuts supported.
+- `Esc`: Pause Menu, Fast-Travel Landmarks & Restart Summit Hillclimb
 
 ## Running Locally
 ```bash
@@ -46,9 +49,7 @@ Production build:
 npm run build
 ```
 
-## Offline Colab Blender Asset Pipeline
-All reproducible Blender 4.2 LTS CAD sculpting & Draco export scripts are stored in `scripts/colab/`:
-- `scripts/colab/blender_auto_lib.py`
-- `scripts/colab/build_escalade.py`
-- `scripts/colab/build_lx600.py`
-- `scripts/colab/build_world_assets.py`
+## Colab A100 GPU SUV Pipeline
+- `scripts/colab/finish_lx600_a100.py` — One-command `Hunyuan3D-2` shape reuse/regeneration, Taubin curve fairing, multi-view 2K PBR texture painting, and Blender 4.2 rigging call
+- `scripts/colab/gpu_reconstruct_hunyuan3d.py` — Standalone DiT shape + paint reconstruction script
+- `scripts/colab/blender_rig_ai_suv.py` — Auto-align, wheel-well carving, spinning 3D wheels/calipers/arms, flush lights, interior cockpit fit, Draco+WebP LOD0/LOD1 export, and Cycles studio previews

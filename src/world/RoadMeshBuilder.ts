@@ -57,9 +57,10 @@ export class RoadMeshBuilder {
     const colVerts: number[] = [];
     const colIndices: number[] = [];
 
-    // Guardrail post & beam transforms
+    // Guardrail post & beam transforms + Alpine roadside marker bollards
     const railMatrices: THREE.Matrix4[] = [];
     const pierMatrices: THREE.Matrix4[] = [];
+    const bollardMatrices: THREE.Matrix4[] = [];
     const tunnelArchPositions: RoadSamplePoint[] = [];
 
     let vDist = 0;
@@ -72,7 +73,7 @@ export class RoadMeshBuilder {
       }
 
       const halfW = s.width * 0.5;
-      const yLift = s.kind === 'bridge' || s.kind === 'tunnel' ? 0.0 : 0.04;
+      const yLift = s.kind === 'bridge' || s.kind === 'tunnel' ? 0.04 : 0.14;
 
       const lx = s.x - s.rx * halfW;
       const lz = s.z - s.rz * halfW;
@@ -86,8 +87,8 @@ export class RoadMeshBuilder {
 
       if (i < segCount) {
         const base = i * 2;
-        indices.push(base, base + 2, base + 1);
-        indices.push(base + 1, base + 2, base + 3);
+        indices.push(base, base + 1, base + 2);
+        indices.push(base + 1, base + 3, base + 2);
 
         const next = samples[(i + 1) % n];
         // Build dedicated Rapier deck collider for bridge, tunnel, and mountain roads
@@ -102,7 +103,7 @@ export class RoadMeshBuilder {
             next.x - next.rx * nHalf, next.y, next.z - next.rz * nHalf,
             next.x + next.rx * nHalf, next.y, next.z + next.rz * nHalf
           );
-          colIndices.push(cBase, cBase + 2, cBase + 1, cBase + 1, cBase + 2, cBase + 3);
+          colIndices.push(cBase, cBase + 1, cBase + 2, cBase + 1, cBase + 3, cBase + 2);
         }
 
         // Collect bridge piers & guardrails
@@ -124,6 +125,20 @@ export class RoadMeshBuilder {
         } else if (s.kind === 'tunnel') {
           tunnelArchPositions.push(s);
         }
+
+        // Crisp Italian Alpine roadside reflector bollards along highway & dirt curves
+        if (s.kind !== 'bridge' && s.kind !== 'tunnel' && i % 6 === 0) {
+          const yawB = Math.atan2(s.tx, s.tz);
+          for (const side of [-1, 1] as const) {
+            const off = halfW + (s.kind === 'dirt' ? 0.9 : 0.72);
+            const m = new THREE.Matrix4().compose(
+              new THREE.Vector3(s.x + s.rx * side * off, s.y + 0.42, s.z + s.rz * side * off),
+              new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yawB),
+              new THREE.Vector3(1, 1, 1)
+            );
+            bollardMatrices.push(m);
+          }
+        }
       }
     }
 
@@ -134,10 +149,36 @@ export class RoadMeshBuilder {
     roadGeo.setIndex(indices);
     roadGeo.computeVertexNormals();
 
-    const roadMesh = new THREE.Mesh(roadGeo, materials.road.asphalt);
+    const isDirt = samples[0]?.kind === 'dirt';
+    const roadMesh = new THREE.Mesh(roadGeo, isDirt ? materials.road.dirtTrail : materials.road.asphalt);
     roadMesh.receiveShadow = true;
+    roadMesh.renderOrder = isDirt ? 1 : 2;
     roadMesh.name = `road_${roadId}`;
     this.group.add(roadMesh);
+
+    if (bollardMatrices.length > 0) {
+      const postGeo = new THREE.BoxGeometry(0.11, 0.96, 0.07);
+      const postMat = new THREE.MeshStandardMaterial({ color: 0xd6d4cd, roughness: 0.55, metalness: 0.1 });
+      const capGeo = new THREE.BoxGeometry(0.115, 0.14, 0.078);
+      capGeo.translate(0, 0.3, 0);
+      const capMat = new THREE.MeshStandardMaterial({
+        color: 0xe66f1f,
+        emissive: 0xd95f18,
+        emissiveIntensity: 0.55,
+        roughness: 0.25,
+      });
+      const postInst = new THREE.InstancedMesh(postGeo, postMat, bollardMatrices.length);
+      const capInst = new THREE.InstancedMesh(capGeo, capMat, bollardMatrices.length);
+      postInst.castShadow = true;
+      postInst.receiveShadow = true;
+      for (let i = 0; i < bollardMatrices.length; i++) {
+        postInst.setMatrixAt(i, bollardMatrices[i]);
+        capInst.setMatrixAt(i, bollardMatrices[i]);
+      }
+      postInst.instanceMatrix.needsUpdate = true;
+      capInst.instanceMatrix.needsUpdate = true;
+      this.group.add(postInst, capInst);
+    }
 
     // Add Rapier collider for bridge & tunnel decks
     if (colVerts.length > 0) {
@@ -382,37 +423,24 @@ export class RoadMeshBuilder {
 
   private buildPavedPads(materials: MaterialLibrary, _physics: PhysicsManager): void {
     const pads = [
-      { cx: 130, cz: 14, w: 58, d: 34, y: 7.24 }, // Town Fuel Station apron
-      { cx: -75, cz: 66, w: 62, d: 34, y: 7.24 }, // Waterfront Parking Plaza
-      { cx: -110, cz: -840, w: 48, d: 36, y: 112.04 }, // Alpine Summit Overlook
+      { cx: 115, cz: 16, w: 52, d: 32, y: 7.56 },     // Basecamp Fuel Outpost gravel yard
+      { cx: -120, cz: -820, w: 48, d: 38, y: 123.96 }, // Alpine Summit Overlook gravel pad
     ];
 
     const padMat = new THREE.MeshStandardMaterial({
-      color: 0x3b3f46,
-      roughness: 0.88,
-      metalness: 0.04,
-    });
-
-    const stripeMat = new THREE.MeshStandardMaterial({
-      color: 0xd8dce0,
-      roughness: 0.65,
+      map: materials.road.dirtTrail.map,
+      color: 0x6f685c,
+      roughness: 0.96,
+      metalness: 0.02,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
     });
 
     for (const p of pads) {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(p.w, 0.12, p.d), padMat);
-      mesh.position.set(p.cx, p.y - 0.04, p.cz);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(p.w, 0.24, p.d), padMat);
+      mesh.position.set(p.cx, p.y - 0.14, p.cz);
       mesh.receiveShadow = true;
       this.group.add(mesh);
-
-      // Parking stall markings on parking plaza & overlook
-      if (p.cx < 0) {
-        for (let sx = -p.w * 0.36; sx <= p.w * 0.36; sx += 4.2) {
-          const line = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 6.2), stripeMat);
-          line.rotation.x = -Math.PI / 2;
-          line.position.set(p.cx + sx, p.y + 0.035, p.cz + p.d * 0.25);
-          this.group.add(line);
-        }
-      }
     }
   }
 }

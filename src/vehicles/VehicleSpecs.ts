@@ -185,7 +185,7 @@ export const VEHICLE_SPECS: Record<VehicleId, VehicleSpec> = {
     },
 
     cameras: {
-      cockpitEye: [-0.46, 1.48, 0.06],
+      cockpitEye: [-0.46, 1.54, 0.22],
       hoodEye: [0.0, 1.44, -1.25],
       chaseLookOffset: [0, 1.35, -0.4],
       defaultChaseDistance: 7.6,
@@ -285,7 +285,7 @@ export const VEHICLE_SPECS: Record<VehicleId, VehicleSpec> = {
     },
 
     cameras: {
-      cockpitEye: [-0.43, 1.44, 0.08],
+      cockpitEye: [-0.43, 1.50, 0.24],
       hoodEye: [0.0, 1.40, -1.15],
       chaseLookOffset: [0, 1.30, -0.3],
       defaultChaseDistance: 7.2,

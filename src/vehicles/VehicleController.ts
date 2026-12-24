@@ -87,6 +87,8 @@ export class VehicleController {
       absActive: false,
       doorsOpen: false,
       mirrorsFolded: false,
+      offroadLift: false,
+      diffLock: false,
       groundedWheels: 4,
       positionX: spawnPos.x,
       positionY: spawnPos.y,
@@ -177,6 +179,20 @@ export class VehicleController {
     if (input.toggleMirrors) {
       this.mirrorsFolded = !this.mirrorsFolded;
       eventBus.emit('toast', { message: this.mirrorsFolded ? 'Mirrors Folded' : 'Mirrors Unfolded', durationMs: 1500 });
+    }
+    if (input.toggleLift) {
+      this.physics.offroadLift = !this.physics.offroadLift;
+      eventBus.emit('toast', {
+        message: this.physics.offroadLift ? 'Suspension: OFF-ROAD HIGH (+12cm)' : 'Suspension: NORMAL HEIGHT',
+        durationMs: 2000,
+      });
+    }
+    if (input.toggleDiffLock) {
+      this.physics.diffLock = !this.physics.diffLock;
+      eventBus.emit('toast', {
+        message: this.physics.diffLock ? '4WD Low-Range & Center Diff: LOCKED' : '4WD Mode: Full-Time AWD',
+        durationMs: 2000,
+      });
     }
     if (input.resetVehicle) {
       this.physics.resetTo(resetPos.position, resetPos.yaw);
@@ -280,6 +296,8 @@ export class VehicleController {
     t.absActive = this.physics.absActive;
     t.doorsOpen = this.doorsOpen;
     t.mirrorsFolded = this.mirrorsFolded;
+    t.offroadLift = this.physics.offroadLift;
+    t.diffLock = this.physics.diffLock;
     t.groundedWheels = this.physics.groundedWheels;
     t.positionX = this.physics.position.x;
     t.positionY = this.physics.position.y;
