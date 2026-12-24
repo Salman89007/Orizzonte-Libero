@@ -262,7 +262,27 @@ export class VehicleModel {
           let mat = mats[mIdx];
           const matName = (mat.name || '').toLowerCase();
 
-          if (matName.includes('carpaint')) {
+          if (matName.includes('carpaint_gpu')) {
+            // Preserve photorealistic GPU-painted UV texture while upgrading to automotive Clear-Coat PBR!
+            const srcStd = mat as THREE.MeshStandardMaterial;
+            const phys = new THREE.MeshPhysicalMaterial({
+              map: srcStd.map ?? null,
+              normalMap: srcStd.normalMap ?? null,
+              roughnessMap: srcStd.roughnessMap ?? null,
+              metalnessMap: srcStd.metalnessMap ?? null,
+              color: 0xffffff,
+              metalness: 0.42,
+              roughness: 0.22,
+              clearcoat: 1.0,
+              clearcoatRoughness: 0.04,
+              envMapIntensity: 1.45,
+            });
+            phys.name = mat.name;
+            mat.dispose();
+            mat = phys;
+            mats[mIdx] = phys;
+            this.paintMaterials.push(phys);
+          } else if (matName.includes('carpaint')) {
             const phys = new THREE.MeshPhysicalMaterial({
               color: this.currentPaint.hex,
               metalness: this.currentPaint.metalness,
@@ -386,9 +406,16 @@ export class VehicleModel {
   applyPaint(swatch: PaintSwatch): void {
     this.currentPaint = swatch;
     for (const mat of this.paintMaterials) {
-      mat.color.setHex(swatch.hex);
-      mat.metalness = swatch.metalness;
-      mat.roughness = swatch.roughness;
+      if (mat.map) {
+        // Textured GPU-reconstructed bodywork: preserve full photorealistic UV texture luminance
+        mat.color.setHex(swatch === this.spec.paints[0] ? 0xffffff : swatch.hex).lerp(new THREE.Color(0xffffff), 0.58);
+        mat.metalness = Math.min(0.55, swatch.metalness * 0.65);
+        mat.roughness = Math.max(0.18, swatch.roughness);
+      } else {
+        mat.color.setHex(swatch.hex);
+        mat.metalness = swatch.metalness;
+        mat.roughness = swatch.roughness;
+      }
       mat.clearcoat = swatch.clearcoat;
       mat.clearcoatRoughness = swatch.clearcoatRoughness;
       mat.needsUpdate = true;
